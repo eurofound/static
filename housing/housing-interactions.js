@@ -204,7 +204,7 @@ function mapTooltip(point, indicator, subLabel) {
   }
   const axis = chart.colorAxis[0];
   return tooltipHTML(chart,{title:name,subtitle:[indicator,subLabel,REFERENCE_YEAR].filter(Boolean).join(' · '),items,
-    colorScale:{min:axis.min,max:axis.max}});
+    colorScale:chart.nativeScale || {min:axis.min,max:axis.max}});
 }
 
 function releaseTooltip() {
@@ -430,8 +430,8 @@ function renderView(opts={}) {
     }else{
       const {slot,memo}=mounts[i];
       if(memo && memo.center.every(Number.isFinite) && Number.isFinite(memo.zoom))o.mapView={...o.mapView,...memo};
-      const chart=Highcharts[spec.ctor](slot,o);
-      chart.housingTab=state.tab;chart.housingUnit=view.unit;chart.housingMapMode=state.mapViewMode;installTooltipPinning(chart);next.push(chart);
+      const chart=spec.ctor==='mapChart'?housingNativeMap(slot,o,T):Highcharts[spec.ctor](slot,o);
+      chart.housingTab=state.tab;chart.housingUnit=view.unit;chart.housingMapMode=state.mapViewMode;if(!chart.nativeMap)installTooltipPinning(chart);next.push(chart);
     }
   });
   activeCharts=next;
@@ -468,6 +468,7 @@ function paintPinnedCard(ctx,pin,width,height,tokens) {
   ctx.restore();
 }
 function mapExportColor(value,scale,tokens){
+  if(scale?.breaks){const index=scale.breaks.findIndex((b,i)=>i>0&&value<b);return scale.colours[index===-1?scale.colours.length-1:index-1];}
   const {min=0,max=1}=scale || {};
   const slot=Math.max(0,Math.min(tokens.ramp.length-1,(value-min)/(max-min)*(tokens.ramp.length-1))),i=Math.floor(slot);
   return Highcharts.color(tokens.ramp[i]).tweenTo(Highcharts.color(tokens.ramp[Math.min(i+1,tokens.ramp.length-1)]),slot-i);
@@ -483,9 +484,9 @@ async function exportPNG(){
     let chart;
     try{
       const options=Highcharts.merge(baseOptions(tokens,false),spec.options,{chart:{width:colW,height:spec.height,animation:false},custom:{exporting:true},accessibility:{enabled:false},plotOptions:{series:{animation:false}}});
-      chart=Highcharts[spec.ctor](holder,options);
+      chart=spec.ctor==='mapChart'?housingNativeMap(holder,options,tokens,true):Highcharts[spec.ctor](holder,options);
       if(activeCharts[i]?.selectedRange){const range=activeCharts[i].selectedRange;chart.series[0].points.forEach(p=>{if(!inMapRange(p.value,range)&&p.graphic)p.graphic.attr({fill:tokens.noData});});}
-      const image=await svgToImage(chart.getSVG());images.push({image,height:spec.height,index:i});
+      const image=await svgToImage(chart.getSVG());images.push({image,height:chart.chartHeight,index:i});
     }finally{chart?.destroy();holder.remove();}
   }
   const measure=document.createElement('canvas').getContext('2d'),textW=width-pad*2-100,lines=[[]];let lineWidth=0;

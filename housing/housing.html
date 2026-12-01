@@ -28,14 +28,12 @@
 
   <script src="https://cdn.jsdelivr.net/npm/highcharts@12.1.2/highcharts.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/highcharts@12.1.2/highcharts-more.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/highcharts@12.1.2/modules/map.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/highcharts@12.1.2/modules/exporting.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/highcharts@12.1.2/modules/accessibility.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
 
-  <link rel="stylesheet" href="erm-palette.css?v=20261124p" />
-  <link rel="stylesheet" href="housing-embed.css?v=20261124p" />
+  <link rel="stylesheet" href="erm-palette.css?v=20261201-maps" />
+  <link rel="stylesheet" href="housing-embed.css?v=20261201-maps" />
 </head>
 <body class="ef-embed">
 
@@ -162,7 +160,10 @@
 
 
 
-<script src="housing-interactions.js?v=20261124p"></script>
-<script src="housing-embed.js?v=20261124p"></script>
+<script src="vendor/eurofound-maps/chart_map_projection.js?v=82aee94"></script>
+<script src="vendor/eurofound-maps/chart_map_runtime.js?v=82aee94"></script>
+<script src="housing-native-map.js?v=20261201"></script>
+<script src="housing-interactions.js?v=20261201-maps"></script>
+<script src="housing-embed.js?v=20261201-maps"></script>
 </body>
 </html>

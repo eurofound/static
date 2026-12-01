@@ -141,17 +141,12 @@ async function loadMaps() {
     return r.json();
   };
   try {
-    const [regional, national] = await Promise.all([getJson('custom_nuts_composite.json'), getJson('master.geojson')]);
-    const regions = topojson.feature(regional, regional.objects.nutsrg);
-    regions.features.forEach((f) => {
-      const p = f.properties || {};
-      const id = p.id || p.NUTS_ID;
-      const name = p.na || p.NUTS_NAME || p.name;
-      if (id && name) nutsNames[id] = name;
-    });
-    regions.features = regions.features.filter((f) => f.id !== 'NO0B');
-    nutsGeo = regions;
-    nationalGeo = national.type === 'FeatureCollection' ? national : topojson.feature(national, national.objects.nutsrg);
+    const [country, regional] = await Promise.all([getJson('vendor/eurofound-maps/europe.json'),getJson('vendor/eurofound-maps/housing-nuts-2021.json')]);
+    installEfMap(country); housingCountryMap = window.efMap;
+    installEfMap(regional); housingRegionalMap = window.efMap;
+    nationalGeo = country.geojson; nutsGeo = regional.geojson;
+    nutsGeo.features.forEach(f => { nutsNames[f.properties.id] = f.properties.name; });
+
   } catch (e) {
     console.warn('Failed to load maps', e);
   }
@@ -161,16 +156,15 @@ async function loadMaps() {
 Papa.parse('Master_Indicator_Data.csv', {
   download: true, header: true, dynamicTyping: true, skipEmptyLines: true,
   complete(results) {
-    const seenRegionalRows = new Set();
+    const seenRows = new Set();
     rawData = results.data
       .filter((d) => d['Value'] !== null && d['Value'] !== undefined && d['Country Code'])
       .filter((d) => {
-        if (!isNutsRow(d)) return true;
-        // Repeated source records must not duplicate regions in tooltips or exports.
+        // Repeated source records must not duplicate countries or regions in charts and exports.
         // Compare every field so distinct observations are never discarded.
         const key = JSON.stringify(Object.keys(d).sort().map(field => [field, d[field]]));
-        if (seenRegionalRows.has(key)) return false;
-        seenRegionalRows.add(key);
+        if (seenRows.has(key)) return false;
+        seenRows.add(key);
         return true;
       })
       .map((d) => {
@@ -715,17 +709,17 @@ function mapView(t, view) {
     const values = new Map();
     rows.filter((d) => !isSuppressed(d)).forEach((d) => { if (d['Category']) values.set(d['Category'], d['Value']); });
     const data = nutsGeo.features.map((f) => {
-      const id = f.id || (f.properties && f.properties.NUTS_ID);
+      const id = f.properties.id;
       if (!id) return null;
-      const value = values.has(id) ? values.get(id) : (id.length >= 3 && values.has(id.substring(0, 3)) ? values.get(id.substring(0, 3)) : null);
-      return { id, value, properties: f.properties };
+      const value = values.has(id) ? values.get(id) : null;
+      return { id, value, name: f.properties.name, properties: f.properties };
     }).filter(Boolean);
     view.charts.push({
       ctor: 'mapChart', height: MAP_HEIGHT,
       options: {
         chart: { map: structuredClone(nutsGeo), height: MAP_HEIGHT },
         title: { text: ind },
-        subtitle: { text: 'NUTS regions' },
+        subtitle: { text: 'Regions' },
         mapView: { projection: { name: 'WebMercator' }, fitToGeometry: EUROPE_BOX, padding: 8 },
         mapNavigation: { enabled: true, enableMouseWheelZoom: false, buttonOptions: { verticalAlign: 'bottom' } },
         colorAxis: colorAxisFor(t, ind, Math.max(0,...data.map(d => d.value).filter(Number.isFinite))),
