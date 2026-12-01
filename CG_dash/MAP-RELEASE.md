@@ -30,3 +30,9 @@ Upstream reference tests: 41 of 42 passed. The remaining projection-comparison t
 | `vendor/eurofound-maps/chart_map_projection.js` | `24f11c400f6d95faed3cdb0b84b6a176c6b85b9c258d91ab3e821dcee94741eb` |
 | `vendor/eurofound-maps/chart_map_runtime.js` | `372606b72185fe3523292dfc0d3819bd4742f8fbc63d4c5231796b46b8a3fb94` |
 | `CG_data_updated.csv` | `76c4241209fe57c34238379f17fe2a956d9bbd45b0d9e72d9470a01b5af85cb2` |
+
+## Map controls follow-up, 1 December 2026
+
+Country geography is 14% smaller than the initial standard-map release (subject to SVG pixel rounding). Legend typography stays the same size. A top-right toggle, labelled “Display numerical labels”, shows numbers only in dark text with a white halo. Labels are placed inside the projected country shapes only when the text and padding fit, and collision checks omit crowded labels. The toggle persists through year/indicator changes and its state is reflected in PNG exports. Malta pointer-move events use the dashboard comparison tooltip, preventing the native renderer from displaying a second card. Browser title balloons are suppressed on country shapes; accessible country captions remain.
+
+Follow-up browser checks cover reduction ratio, accessible toggle/title, numerical-only text, interior fit and collisions, small countries, narrow layouts, dark theme, label persistence, PNG output, and Malta pointer-enter/move/click pinning.

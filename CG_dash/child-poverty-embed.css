@@ -95,3 +95,9 @@ main, .controls, .view-controls, .chart-panel, .indicator-control { min-width: 0
 .cg-native-map > svg {display:block; max-width:100%; height:auto;}
 .cg-map-tooltip {position:absolute; z-index:10; background:var(--surface); border:1px solid var(--border); border-radius:10px; color:var(--foreground);}
 .cg-native-map [data-geography]:focus-visible {outline:none; stroke:var(--foreground); stroke-width:1.8;}
+
+.cg-map-label-toggle {position:absolute; right:8px; z-index:2; width:34px; min-height:34px; padding:5px; border-radius:6px; background:var(--surface);}
+.cg-map-label-toggle svg {display:block; width:22px; height:22px; fill:currentColor;}
+.cg-map-label-toggle path {fill:none; stroke:currentColor; stroke-width:1.5;}
+.cg-map-label-toggle text {font:600 10px sans-serif;}
+.cg-map-label-toggle[aria-pressed="true"] {background:var(--primary); color:white; border-color:var(--primary);}
