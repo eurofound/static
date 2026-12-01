@@ -3,7 +3,7 @@ const DASHBOARD_TITLE = document.title.trim();
 const CSV_URL = new URL('./CG_data_updated.csv?v=20261118-source-notes', document.baseURI).href;
 // Publication cutoff only: retain newer observations in the source CSV so they
 // can be republished by changing this single value.
-const MAX_PUBLISHED_YEAR = 2024;
+const MAX_PUBLISHED_YEAR = 2025;
 const HC_KEY = {"Albania":"al","Austria":"at","Belgium":"be","Bulgaria":"bg","Croatia":"hr","Cyprus":"cy","Czechia":"cz","Czech Republic":"cz","Denmark":"dk","Estonia":"ee","Finland":"fi","France":"fr","Germany":"de","Greece":"gr","Hungary":"hu","Iceland":"is","Ireland":"ie","Italy":"it","Latvia":"lv","Lithuania":"lt","Luxembourg":"lu","Malta":"mt","Montenegro":"me","Netherlands":"nl","North Macedonia":"mk","Norway":"no","Poland":"pl","Portugal":"pt","Romania":"ro","Serbia":"rs","Slovakia":"sk","Slovenia":"si","Spain":"es","Sweden":"se","Switzerland":"ch","Türkiye":"tr","Turkey":"tr","United Kingdom":"gb","Ukraine":"ua","Bosnia and Herzegovina":"ba","Belarus":"by","Kosovo":"xk","Andorra":"ad","Monaco":"mc","San Marino":"sm","Liechtenstein":"li"};
 const EU27 = new Set(['EU27','EU-27','EU 27','European Union (27)']);
 const EU = new Set(['EU','EU28','EU-28','European Union','EU 28', ...EU27]);
@@ -274,18 +274,8 @@ function stopYearPlayback() {
 function selectYear(year) {
   releaseTooltip();
   state.year = year; $('year').value = String(year); hiddenCountries.clear();
-  if (state.tab !== 'map' || !chart?.mapView) { draw(); return; }
-  const view = currentView(), options = chartOptions(readTokens(), view);
-  const animation = matchMedia('(prefers-reduced-motion: reduce)').matches ? false : {duration: 450};
-  chart.tooltip.hide(0);
-  // Keep the same map geometry, zoom and all-years colour scale between frames.
-  chart.update({title: options.title, tooltip: options.tooltip, accessibility: options.accessibility}, false);
-  installTooltipPinning(chart);
-  chart.series[0].setData(options.series[0].data, false, animation, true);
-  chart.redraw(animation);
-  updateNotes(view);
-  showStatus(view.rows.some(r => Number.isFinite(r[H.Value])) ? '' : 'No data for this selection. Choose another year or indicator.');
-  postHeight(true);
+  // The native renderer fits the same geometry and uses shared all-year bins.
+  draw();
 }
 $('playYears').onclick = () => {
   if (yearPlayback != null) { stopYearPlayback(); return; }
@@ -362,95 +352,6 @@ function sourcesForIndicator(id, breakdown, contextRows) {
   return label ? [label] : uniq(contextRows.map(r => safe(r[H.Source])).filter(Boolean));
 }
 
-// Frame the EU members using the same pre-projected coordinates as the existing
-// map. Countries without observations remain in the frame, including Malta and
-// Cyprus. This avoids fitting the view to distant, empty surrounding geometry.
-let euFrame;
-function euMapGeometry() {
-  if (euFrame) return euFrame;
-  const members = new Set(['at','be','bg','hr','cy','cz','dk','ee','fi','fr','de','gr','hu','ie','it','lv','lt','lu','mt','nl','pl','pt','ro','sk','si','es','se']);
-  const coordinates = [];
-  function collect(value) {
-    if (typeof value[0] === 'number') coordinates.push(value);
-    else value.forEach(collect);
-  }
-  Highcharts.maps['custom/europe'].features.filter(feature => members.has(feature.properties['hc-key']))
-    .forEach(feature => collect(feature.geometry.coordinates));
-  const xs = coordinates.map(point => point[0]);
-  const ys = coordinates.map(point => point[1]);
-  euFrame = {type: 'MultiPoint', coordinates: [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]]};
-  return euFrame;
-}
-// Accessible hit areas follow the existing value ticks on the left legend.
-// Highlighting is purely visual: the underlying data, tooltips and exports stay complete.
-function updateMapRanges(map, tokens, measure) {
-  const axis = map.colorAxis?.[0], symbol = axis?.legendItem?.symbol;
-  if (!symbol || axis.max <= axis.min) return;
-  const bounds = [...new Set([axis.min, ...axis.tickPositions.filter(v => v > axis.min && v < axis.max), axis.max])];
-  const ranges = bounds.slice(0, -1).map((from, i) => ({from, to: bounds[i + 1], last: i === bounds.length - 2})).reverse();
-  const inRange = (point, range) => Number.isFinite(point.value) && point.value >= range.from &&
-    (point.value < range.to || range.last && point.value <= range.to);
-  const rangeNumber = value => new Intl.NumberFormat(document.documentElement.lang, {maximumFractionDigits: 2}).format(value);
-  const signature = bounds.join(',');
-  if (map.rangeSignature !== signature) {
-    map.rangeUnbind?.();
-    map.rangeLegend?.remove(); map.rangeHint?.remove();
-    map.rangeSignature = signature;
-    const legend = map.rangeLegend = document.createElement('div');
-    legend.className = 'map-range-legend'; legend.setAttribute('role', 'group');
-    legend.setAttribute('aria-label', `Highlight map ${measure.description} ranges`);
-    const hint = map.rangeHint = document.createElement('div');
-    hint.className = 'map-range-hint'; hint.setAttribute('aria-live', 'polite');
-    map.renderTo.append(legend, hint);
-    let hovered = null, focused = null, pinned = null;
-    map.paintMapRange = () => {
-      const active = hovered ?? focused ?? pinned;
-      map.activeMapRange = active;
-      const range = active == null ? null : ranges[active];
-      map.series[0].points.forEach(point => {
-        if (point.graphic) point.graphic.element.style.fill = range && !inRange(point, range) ? tokens.noData : '';
-      });
-      [...legend.children].forEach((button, i) => {
-        button.classList.toggle('is-active', i === active);
-        button.setAttribute('aria-pressed', String(i === pinned));
-      });
-      const count = range ? map.series[0].points.filter(p => inRange(p, range)).length : 0;
-      hint.textContent = range ? `${rangeNumber(range.from)}–${rangeNumber(range.to)}${measure.suffix} · ${count} ${count === 1 ? 'country' : 'countries'}` : '';
-      if (range) map.tooltip.hide(0);
-    };
-    map.clearMapRange = () => { hovered = focused = pinned = null; map.paintMapRange(); };
-    ranges.forEach((range, i) => {
-      const button = document.createElement('button');
-      button.type = 'button'; button.className = 'map-range-button';
-      button.setAttribute('aria-label', `Highlight ${rangeNumber(range.from)}${measure.suffix} to ${range.last ? '' : 'under '}${rangeNumber(range.to)}${measure.suffix}`);
-      button.setAttribute('aria-pressed', 'false');
-      button.onmouseenter = () => { hovered = i; map.paintMapRange(); };
-      button.onmouseleave = () => { hovered = null; map.paintMapRange(); };
-      button.onfocus = () => { focused = i; map.paintMapRange(); };
-      button.onblur = () => { focused = null; map.paintMapRange(); };
-      button.onclick = () => { pinned = pinned === i ? null : i; hovered = focused = null; map.paintMapRange(); };
-      button.onkeydown = event => {
-        const buttons = [...legend.children];
-        const next = event.key === 'ArrowDown' ? (i + 1) % buttons.length : event.key === 'ArrowUp' ?
-          (i + buttons.length - 1) % buttons.length : event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : null;
-        if (next != null) { event.preventDefault(); buttons[next].focus(); }
-      };
-      legend.append(button);
-    });
-    // A tap/click elsewhere clears a pinned band, including on touch screens.
-    map.rangeUnbind = Highcharts.addEvent(map.renderTo, 'pointerdown', event => { if (!legend.contains(event.target)) map.clearMapRange(); });
-  }
-  const rect = symbol.element.getBoundingClientRect(), host = map.renderTo.getBoundingClientRect();
-  [...map.rangeLegend.children].forEach((button, i) => {
-    const range = ranges[i];
-    button.style.left = `${rect.left - host.left - 5}px`;
-    button.style.width = `${Math.max(24, rect.width + 10)}px`;
-    button.style.top = `${rect.top - host.top + (axis.max - range.to) / (axis.max - axis.min) * rect.height}px`;
-    button.style.height = `${(range.to - range.from) / (axis.max - axis.min) * rect.height}px`;
-  });
-  Object.assign(map.rangeHint.style, {left: `${map.plotLeft}px`, top: `${map.plotTop + 6}px`, width: `${Math.max(0, map.plotWidth - 44)}px`});
-  map.paintMapRange();
-}
 function chartOptions(tokens, view, exporting = false) {
   const t = tokens, measure = view.measure;
   const axisLabel = {color: t.label, fontSize: '.875rem'};
@@ -473,13 +374,13 @@ function chartOptions(tokens, view, exporting = false) {
       `<span class="tooltip-item-name">${escapeHTML(point.name || point.series.name)}</span></div>` +
       (hasValue ? `<div class="tooltip-bar"><div class="tooltip-track">` +
         `<span class="tooltip-fill" aria-hidden="true" style="width:${width}%;background:${escapeHTML(color)};color:${escapeHTML(outline)}"></span>` +
-        `<strong class="tooltip-item-value" style="left:${width}%">${fmt(value)}${measure.suffix}</strong></div></div>` :
+        `<strong class="tooltip-item-value" style="left:${width}%">${view.tab === 'map' ? efChartNumber(value) : fmt(value)}${measure.suffix}</strong></div></div>` :
         '<strong class="tooltip-item-value tooltip-no-data">No data</strong>') +
       (point.flag ? `<div class="tooltip-flag">${escapeHTML(point.flag)}: ${escapeHTML(flagMeaning(point.flag))}</div>` : '') + '</div>';
   };
   const tooltipHTML = (year, points, owner) => {
     // A plain snapshot also drives PNG export; it contains no live chart nodes.
-    if (owner) owner.tooltipSnapshot = {year, suffix: measure.suffix, items: points.map(point => ({
+    if (owner) owner.tooltipSnapshot = {year, suffix: measure.suffix, mapNumber: view.tab === 'map', items: points.map(point => ({
       name: point.name || point.series.name, value: point.value ?? point.y,
       flag: point.flag || '', color: point.color || point.series?.color || t.series[0]
     }))};
@@ -571,50 +472,7 @@ function chartOptions(tokens, view, exporting = false) {
         color: EU.has(r[H.Country]) ? t.series[7] : t.series[0]}))}]
     });
   }
-  const values = view.mapScaleValues;
-  const min = values.length ? Math.max(0, Math.min(...values) * .9) : 0;
-  const ceiling = measure.percentage ? 100 : Infinity;
-  let max = values.length ? Math.min(ceiling, Math.max(...values)) : 1;
-  if (max <= min) max = Math.min(ceiling, min + 1);
-  return Highcharts.merge(common, {
-    chart: {map: Highcharts.maps['custom/europe'], spacing: [12, 4, 8, 4], events: {render() {
-      this.renderTo.style.height = `${this.chartHeight}px`;
-      // Add a non-interactive key beneath the scale, also included in PNGs.
-      this.noDataKey?.destroy();
-      if (!this.legend.group) return;
-      this.noDataKey = this.renderer.g('no-data-key').attr({'aria-hidden': true})
-        .translate(0, this.legend.legendHeight + 20).add(this.legend.group);
-      const size = textSize * .875;
-      this.renderer.rect(0, 0, size, size, 2).attr({fill: t.noData, stroke: t.context, 'stroke-width': 1}).add(this.noDataKey);
-      this.renderer.text('No data', size + 6, size * .85).css({color: t.text, fontSize: '.875rem'}).add(this.noDataKey);
-      if (!exporting) updateMapRanges(this, t, measure);
-    }, destroy() { this.rangeUnbind?.(); this.rangeLegend?.remove(); this.rangeHint?.remove(); }}},
-    mapView: {animation: false, fitToGeometry: euMapGeometry(), padding: [8, 8, 8, 8]},
-    accessibility: {description: `${view.title}. ${view.breakdown}. Values are ${measure.description}. Hover or focus a range on the left scale to highlight matching countries. Click to keep a range highlighted; press Escape to reset. Grey indicates no data or countries outside the highlighted range.`},
-    colorAxis: {min, max, tickAmount: 6,
-      // Automatic six-tick scales can otherwise extend past 100 and show
-      // duplicate capped labels. Keep the final range at the percentage limit.
-      tickPositioner() {
-        const paddedMaximum = this.tickPositions[0] + (this.tickAmount - 1) * this.tickInterval;
-        if (measure.percentage && Math.max(this.tickPositions.at(-1), paddedMaximum) > 100) {
-          return [...this.tickPositions.filter(value => value < 100), 100];
-        }
-      }, width: textSize * .875, height: textSize * 17,
-      stops: t.ramp.map((color, i) => [i / 8, color]),
-      labels: {style: axisLabel, formatter() { return fmt(Math.max(0, Math.min(ceiling, this.value)), 0) + measure.suffix; }}},
-    legend: {layout: 'vertical', align: 'left', verticalAlign: 'middle', padding: 0, margin: 16,
-      title: {text: null}},
-    responsive: {rules: exporting ? [] : [{condition: {maxWidth: 480}, chartOptions: {
-      chart: {height: textSize * 26}, colorAxis: {height: textSize * 11}
-    }}]},
-    mapNavigation: {enabled: !exporting, enableMouseWheelZoom: false,
-      buttonOptions: {align: 'right', verticalAlign: 'top', theme: {fill: t.surface, stroke: t.context, style: {color: t.text},
-        states: {hover: {fill: t.surface, stroke: t.labelStrong, style: {color: t.text}}, select: {fill: t.surface, style: {color: t.text}}}}}},
-    series: [{name: view.id, joinBy: 'hc-key', nullColor: t.noData, borderColor: t.background, borderWidth: .7,
-      states: {hover: {borderColor: t.labelStrong, borderWidth: 2, brightness: 0}},
-      data: view.rows.map(r => ({id: HC_KEY[r[H.Country]], 'hc-key': HC_KEY[r[H.Country]], name: r[H.Country],
-        value: Number.isFinite(r[H.Value]) ? r[H.Value] : null, flag: r._flag}))}]
-  });
+  return Highcharts.merge(common, {tooltip: {formatter() { return comparisonTooltip(this.point || this); }}});
 }
 
 function chartFootnotes(view) {
@@ -642,9 +500,7 @@ function showStatus(message, danger = false) {
 function draw(preserveView = false) {
   releaseTooltip();
   const previous = preserveView && chart ? {
-    extremes: chart.xAxis?.[0]?.getExtremes(),
-    center: chart.mapView?.center && [...chart.mapView.center],
-    zoomDelta: chart.mapView ? chart.mapView.zoom - chart.mapView.minZoom : 0
+    extremes: chart.xAxis?.[0]?.getExtremes()
   } : null;
   if (chart) { chart.destroy(); chart = null; }
   const view = currentView();
@@ -659,11 +515,8 @@ function draw(preserveView = false) {
   showStatus(allHidden ? 'All series are hidden. Select a country in the legend to show it again.' : '');
   const options = chartOptions(readTokens(), view);
   $('chart').style.height = `${options.chart.height}px`;
-  chart = view.tab === 'map' ? Highcharts.mapChart('chart', options) : Highcharts.chart('chart', options);
-  installTooltipPinning(chart);
-  if (previous?.center && previous.zoomDelta > .000001) {
-    chart.mapView?.setView(previous.center, chart.mapView.minZoom + previous.zoomDelta, true, false);
-  }
+  chart = view.tab === 'map' ? nativeMapChart($('chart'), view, readTokens(), options) : Highcharts.chart('chart', options);
+  if (!chart.nativeMap) installTooltipPinning(chart);
   if (previous?.extremes && view.tab !== 'map') {
     const {userMin, userMax} = previous.extremes;
     if (userMin != null || userMax != null) chart.xAxis[0].setExtremes(userMin, userMax, true, false);
@@ -685,6 +538,13 @@ function setTheme(theme) {
   if (ready) draw(true);
 }
 new ResizeObserver(() => requestAnimationFrame(() => postHeight())).observe(document.body);
+let lastMapWidth = 0;
+new ResizeObserver(() => {
+  const width = $('chart').clientWidth;
+  if (width === lastMapWidth) return;
+  lastMapWidth = width;
+  if (ready && state.tab === 'map') requestAnimationFrame(() => draw(true));
+}).observe($('chart'));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
   const fromUrl = new URLSearchParams(location.search).get('theme');
   if (!['light', 'dark'].includes(fromUrl) && !themeFromHost) setTheme(event.matches ? 'dark' : 'light');
@@ -753,7 +613,7 @@ function paintExportTooltip(context, snapshot, target, tokens) {
         context.strokeRect(padding + .5, y + .5, Math.max(0, length - 1), barHeight - 1);
       }
       context.fillStyle = '#262626'; context.font = `600 14px ${tokens.fontText}`;
-      context.fillText(fmt(item.value) + snapshot.suffix, padding + length + 8, y + 1);
+      context.fillText((snapshot.mapNumber ? efChartNumber(item.value) : fmt(item.value)) + snapshot.suffix, padding + length + 8, y + 1);
     } else { context.fillStyle = tokens.muted; context.fillText('No data', padding, y); }
     y += barHeight + 4;
     context.font = flagFont; context.fillStyle = tokens.muted;
@@ -787,7 +647,8 @@ async function buildExport(format) {
   try {
     const options = chartOptions(light, view, true); options.chart.width = 1200;
     await document.fonts.ready;
-    exportChart = view.tab === 'map' ? Highcharts.mapChart(holder, options) : Highcharts.chart(holder, options);
+    exportChart = view.tab === 'map' ? nativeMapChart(holder, view, light, options, true) : Highcharts.chart(holder, options);
+    options.chart.height = exportChart.chartHeight;
     const svg = exportChart.getSVG();
     objectURL = URL.createObjectURL(new Blob([svg], {type: 'image/svg+xml;charset=utf-8'}));
     const image = new Image();
@@ -862,16 +723,16 @@ window.addEventListener('message', async event => {
 function fail(message) {
   showStatus(message, true); $('retry').hidden = false; $('chart').setAttribute('aria-busy', 'false'); postHeight(true);
 }
-if (typeof Highcharts === 'undefined' || typeof Papa === 'undefined' || typeof proj4 === 'undefined' ||
-    typeof Highcharts.mapChart !== 'function' || !Highcharts.maps?.['custom/europe'] || !Highcharts.Chart.prototype.getSVG) {
+if (typeof Highcharts === 'undefined' || typeof Papa === 'undefined' || typeof installEfMap !== 'function' || !Highcharts.Chart.prototype.getSVG) {
   fail('The dashboard could not load its chart libraries. Check your connection and try again.');
 } else {
   Highcharts.setOptions({lang: {decimalPoint: '.', thousandsSep: ','}});
   Papa.parse(CSV_URL, {
     download: true, header: true, dynamicTyping: false, skipEmptyLines: true,
     error: () => fail(`The ${DASHBOARD_TITLE.toLowerCase()} data could not be loaded. Check your connection and try again.`),
-    complete: result => {
+    complete: async result => {
       try {
+        await Promise.all([cgMapAsset, document.fonts.ready]);
         rows = result.data.map(row => Object.fromEntries(Object.entries(row).map(([key, value]) => [safe(key), typeof value === 'string' ? safe(value) : value])));
         const keys = Object.keys(rows[0] || {});
         const find = name => keys.find(key => key.toLowerCase() === name.toLowerCase());
@@ -892,5 +753,6 @@ if (typeof Highcharts === 'undefined' || typeof Papa === 'undefined' || typeof p
     }
   });
 }
+
 
 

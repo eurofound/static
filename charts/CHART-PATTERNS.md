@@ -132,3 +132,10 @@ Start from the closest working example and inspect its current files. Keep a new
 Check the changes that matter: source-to-display values, shared axes, legend filtering, empty states, both layouts, transitions, keyboard and pointer tooltips, narrow layouts, theme colours, embed resizing and filtered exports. Verify that fixed tooltip scales stay fixed and that labels do not collide or clip. These checks do not establish full accessibility certification.
 
 When publishing is authorised, commit scoped changes on the intended branch, update changed asset versions, wait for Pages deployment and verify the rendered live revision. A successful commit alone does not establish that the public page has refreshed. Capture a representative preview. For documentation-only changes, verify the committed reference and links; no chart redeployment test is needed.
+
+
+## Maps: agreed standard from 1 December 2026
+
+For future Eurofound dashboards, follow the [Eurofound map style guide](https://raw.githubusercontent.com/eurofound/eurofound-dashboards/main/docs/EUROFOUND_MAP_STYLE_GUIDE.md). Reuse its checked-in asset builder, shared Lambert azimuthal equal-area projection and native SVG renderer; pin the adopted code revision and serve complete assets from the dashboard's own origin. Do not substitute stock Europe geometry or recreate shapes from screenshots. Country/NUTS level and edition must match the data. Use the specified nine-band magnitude ramp, left vertical legend, context countries, detailed regional insets and Malta interaction target. Pass the full container width once and use the returned content height. Preserve observations, nulls, flags and shared comparison/year class boundaries. Retain project-specific tooltip/export requirements when explicitly requested by the user.
+
+Child Guarantee adopted revision `82aee94f2bfcfcb51276b0da6892758cfe429b5c` on 1 December 2026. Its country asset excludes Türkiye because the verified dataset contains only EU27 countries and the EU27 aggregate. [Implementation and provenance](../CG_dash/MAP-RELEASE.md).
