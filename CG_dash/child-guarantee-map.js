@@ -69,6 +69,7 @@ function nativeMapChart(host, view, tokens, options, exporting = false) {
   // All published years for this indicator/breakdown share the exact same bins.
   const breaks = api.scale(view.mapScaleValues).breaks;
   host.replaceChildren(); host.classList.add('cg-native-map'); host.style.height = 'auto';
+  host.setAttribute('aria-hidden', 'false'); host.setAttribute('role', 'region'); host.setAttribute('aria-label', view.title);
   const heading = document.createElement('h2'); heading.className = 'cg-map-title'; heading.textContent = view.title;
   const sub = document.createElement('p'); sub.className = 'cg-map-subtitle';
   sub.textContent = `Breakdown: ${view.breakdown} · ${view.measure.label}`;
