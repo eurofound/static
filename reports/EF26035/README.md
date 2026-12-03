@@ -1,6 +1,6 @@
 # EF26035 interactive report figures
 
-Published pages: EF26035_F1_A.html, EF26035_F1_BC.html, EF26035_F2.html, EF26035_F3.html and EF26035_F4.html. Styling follows the established housing-income-distribution, housing-tenure-distribution and housing-figure-1 embeds. No on-chart download icon; exports are supplied through the Eurofound parent embed protocol.
+Published pages: EF26035_F1_A.html, EF26035_F1_BC.html, EF26035_F2.html, EF26035_F3.html and EF26035_F4.html. Styling follows the established housing-income-distribution, housing-tenure-distribution and housing-figure-1 embeds. The pages follow Eurofound embed v2 (`https://www.eurofound.europa.eu/api/embed/v2/`); see *Embed v2* below. No on-chart download icon: the card's buttons ask the embed for its files.
 
 ## Sources and mappings
 Source: Eurofound Housing Barometer. Real data supplied in `FIgure 2, 3, 4 data.xlsx`, checked against `EF26035_Early-insights article_FOR AR.docx` on 23 November 2026. Document editorial instructions were not treated as new user requests.
@@ -26,8 +26,14 @@ Gaussian KDE evaluated at 201 points from 0 to 100, without boundary correction.
 
 Four panels default, with shared y scales recalculated on legend selection. Single panel mode has the established dropdown, wrapping chevrons and 300ms transitions. Tick strip is 18px tall with a 6px gap beneath the density areas. Figure 2 has the same Roboto 16px/600 panel headings as the distribution templates.
 
+## Embed v2
+- Every page links the v2 `theme.css`, sets `data-palette="report"` on `<html>`, and has the v2 `color-scheme` meta tag and head script (`?theme=`, `?lang=`, `EF_LANGUAGES = ['en']`).
+- `EF26035_embed.js` is the shared v2 bridge: `set-theme` (in place, no reload), `hello` (`data-ef-site`), `resize`, `ready` with `['png','pdf','csv']`, `state`, `export`/`export-result`/`export-error`. Only messages from `window.parent` are accepted.
+- Colours come only from tokens. Report palette mapping: Figure 1(a) `--chart-1`; Figure 1(b) `--chart-3` (green) and 1(c) `--chart-6` (red); Figure 2 Member States `--chart-1`, EU27 `--chart-6`, fits `--subtle-foreground`; Figure 3 Low `--chart-1`, Middle `--subtle-foreground`, High `--chart-2`; Figure 4 Owner `--chart-8`, Renter `--chart-2`. The former per-figure palette CSS files were removed.
+- Saved view (reported with `reportState`, read back from the query string; defaults left out): Figure 1(b/c) `view=combined`, `hide=<indicator keys>`; Figure 2 `view=single`, `comparison=<x>,<y>`, `hide=members,eu,fit`; Figures 3/4 `view=single`, `indicator=<key>`, `hide=<groups>`. Figure 1(a) has no selections.
+
 ## Downloads and verification
-Parent messages support hello, set-theme, export and resize, accepting only window.parent. Figures 3/4 export PNG/CSV; Figure 2 exports PNG/SVG/CSV. Exports carry coded filenames, title/source/method notes and no country identifiers. Data validation checks each measure/group against the workbook, aggregate equality, score ranges, and sample counts. Browser checks cover real distributions, EU27 tooltips, anonymous score tooltips, legend rescaling, single view, title typography and export responses.
+PNG and PDF exports show the current view only, in the light theme: legend or chart title, panel titles, axes and units. The data item's title, source line, notes and logo are added by the site from the CMS, so they are not drawn into the files. Layout is 900px wide (450px high; 520px for the four-panel Figures 3/4); PNGs are drawn at 2x with the site's fonts embedded, PDFs are one vector page built with jsPDF 4.2.1 and svg2pdf.js 2.9.0 (pinned with SRI, loaded on first PDF request) with Source Sans 3 and Roboto from `/api/embed/v2/fonts/`. Those fonts are served cross-origin only to static.eurofound.europa.eu and localhost. CSV keeps its metadata rows (title, filters, unit, source, notes, export time), a blank row and the header; no country identifiers. Data validation checks each measure/group against the workbook, aggregate equality, score ranges, and sample counts. Browser checks cover real distributions, EU27 tooltips, anonymous score tooltips, legend rescaling, single view, title typography and export responses.
 
 ## Figure 1
 `EF26035_F1_BC.html` is the report-folder version of `charts/housing-figure-1/`, retaining the two-panel/combined views, green/red colours, comparison tooltips with fixed 30% bars, 300ms transitions and supplied estimate flags. The old URL remains available for existing embeds. All 24 observations and flags were checked against the workbook source cells.
@@ -49,4 +55,4 @@ Figure 2 Pearson correlations calculated from the supplied workbook are 0.103917
 
 
 ## Approved download source and notes
-PNG, SVG and CSV downloads use the source and notes supplied in the EF26035 article, checked on 24 November 2026. Figure 1 has a source citation and no notes. Figures 2–4 use the article's notes verbatim. Implementation details belong in this README, not in download footnotes. Existing report HTML filenames and v=3/v=5 embed URLs are preserved.
+CSV downloads use the source and notes supplied in the EF26035 article, checked on 24 November 2026. Figure 1 has a source citation and no notes. Figures 2–4 use the article's notes verbatim. Since the v2 upgrade (3 December 2026), PNG and PDF files take the source and notes from the data items in the CMS, which carry the same text (Figure 2's card note is "r = correlation coefficient."; the rest of its article note is shown by the legend). Implementation details belong in this README, not in download footnotes. Existing report HTML filenames and v=3/v=5 embed URLs are preserved.

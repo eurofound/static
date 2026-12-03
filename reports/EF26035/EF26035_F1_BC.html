@@ -1,23 +1,34 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-palette="report">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>EF26035_F1_BC</title>
+  <meta name="color-scheme" content="light dark">
   <script>
+    // The languages this embed is translated into, English first. EF26035_embed.js announces them.
     var EF_LANGUAGES = ['en'];
+    // Before first paint: the theme (?theme= from the site, else the OS) with its canvas colour,
+    // the language (?lang= if available, else English), and whether the page is framed.
     (function () {
-      var p = new URLSearchParams(location.search), t = p.get('theme'), root = document.documentElement;
-      root.dataset.theme = t === 'light' || t === 'dark' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      root.lang = EF_LANGUAGES.includes(p.get('lang')) ? p.get('lang') : 'en';
+      var root = document.documentElement;
+      var params = new URLSearchParams(location.search);
+      var t = params.get('theme');
+      if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      root.dataset.theme = t;
+      document.querySelector('meta[name="color-scheme"]').content = t;
+      var lang = params.get('lang');
+      root.lang = EF_LANGUAGES.indexOf(lang) >= 0 ? lang : 'en';
       if (window.parent !== window) root.dataset.embedded = '';
     })();
   </script>
   <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
-  <link rel="stylesheet" href="https://www.eurofound.europa.eu/api/embed/v1/theme.css">
-  <link rel="stylesheet" href="./EF26035_F1-palette.css?v=1">
-  <link rel="stylesheet" href="./EF26035_F1.css?v=3">
-  <link rel="stylesheet" href="EF26035_tooltip.css?v=1"><script src="EF26035_tooltip.js?v=1" defer></script><script src="./EF26035_F1.js?v=3&amp;notes=20261124" defer></script>
+  <link rel="stylesheet" href="https://www.eurofound.europa.eu/api/embed/v2/theme.css">
+  <link rel="stylesheet" href="./EF26035_F1.css?v=20261203">
+  <link rel="stylesheet" href="./EF26035_tooltip.css?v=20261203">
+  <script src="./EF26035_embed.js?v=20261203" defer></script>
+  <script src="./EF26035_tooltip.js?v=20261203" defer></script>
+  <script src="./EF26035_F1.js?v=20261203" defer></script>
 </head>
 <body class="ef-embed" data-source="EF26035_F1_BC.json?v=1&amp;notes=20261124">
   <main class="chart-embed" aria-label="Housing pressures in the EU27">

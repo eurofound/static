@@ -1,4 +1,6 @@
-body.ef-embed { max-width: 800px; box-sizing: border-box; margin-inline: auto; }
+/* data-palette="report": Member States in report blue, the EU27 in report red, fits neutral.
+   Declared on every themed element so the light-theme export container resolves its own values. */
+:root, [data-theme] { --point: var(--chart-1); --eu: var(--chart-6); --fit: var(--subtle-foreground); --band: var(--subtle-foreground); }
 .chart-embed { min-width: 0; position: relative; }
 .dummy-title { margin: 0 0 4px; font-family: var(--font-roboto); font-size: 1.25rem; line-height: 1.3; font-weight: 600; color: var(--heading); }
 .toolbar { display: flex; align-items: center; justify-content: space-between; min-height: 50px; gap: 12px; margin-bottom: 4px; }
@@ -16,7 +18,6 @@ body.ef-embed { max-width: 800px; box-sizing: border-box; margin-inline: auto; }
 .indicator-stepper { display: flex; gap: 2px; flex: 0 0 50px; }
 .indicator-stepper button { display: grid; place-items: center; width: 24px; height: 24px; padding: 3px; border: 0; border-radius: 3px; color: var(--foreground); background: transparent; cursor: pointer; }
 .indicator-stepper button:hover { background: var(--hover); }
-.indicator-stepper button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .indicator-stepper button:disabled { cursor: wait; }
 .indicator-stepper svg { display: block; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .view-switch { margin-left: auto; display: flex; gap: 3px; flex: 0 0 auto; }
@@ -30,7 +31,6 @@ body.ef-embed { max-width: 800px; box-sizing: border-box; margin-inline: auto; }
 .legend-label { color: var(--foreground); }
 .legend-item { display: inline-flex; align-items: center; gap: 6px; color: var(--foreground); font: inherit; background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 5px 6px; min-height: 34px; cursor: pointer; transition: background 180ms, opacity 180ms; }
 .legend-item:hover { background: var(--hover); }
-.legend-item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .legend-item[aria-pressed="false"] { text-decoration: line-through; background: var(--hover); }
 .legend-item[aria-pressed="false"] svg { opacity: .3; }
 .legend-item:disabled { cursor: wait; }
@@ -83,13 +83,10 @@ body.ef-embed { max-width: 800px; box-sizing: border-box; margin-inline: auto; }
 .tooltip-note{font-size:.75rem;color:var(--muted-foreground);margin-top:6px}
 .country-mark{transition:opacity 300ms}.country-mark.dim{opacity:.28}
 .select-wrap select{width:380px}.select-wrap{flex:1}.indicator-control{max-width:calc(100% - 126px);flex:1}
-.download-control{position:relative;margin-left:3px}.download-menu{position:absolute;z-index:25;right:0;top:42px;min-width:145px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:5px;box-shadow:0 4px 14px #0002}
-.download-menu[hidden]{display:none}.download-menu button{display:block;width:100%;border:0;background:transparent;text-align:left;padding:7px 10px;color:var(--foreground);font:inherit;font-size:.875rem;cursor:pointer}.download-menu button:hover{background:var(--hover)}
-:root[data-embedded] .download-control{display:none}
 @media(max-width:580px){#charts{height:1020px;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr));gap:18px}#charts[data-mode=single]{height:420px;grid-template-rows:minmax(0,1fr)}.toolbar{flex-wrap:wrap;min-height:50px;margin-bottom:12px}.indicator-control{max-width:100%;flex-basis:100%;order:2}.select-wrap select{width:100%}.legend{column-gap:4px;margin-bottom:12px}.legend-item{padding-inline:4px}}
 @media(prefers-reduced-motion:reduce){.country-mark{transition:none}}
 .indicator-control{flex:0 1 auto}.select-wrap{flex:0 1 auto;width:380px}.select-wrap select{width:100%}@media(max-width:580px){.indicator-control{flex:1 1 100%}.select-wrap{flex:1;width:auto}}
 
 .chart-panel h2{font-family:var(--font-roboto);font-size:1rem;font-weight:600;line-height:1.3;color:var(--heading);margin:0 0 5px}.indicator-control{max-width:calc(100% - 90px)}@media(max-width:580px){.indicator-control{max-width:100%}}
 
-.country-mark{pointer-events:none}.eu-point{pointer-events:all;cursor:pointer}.eu-point:focus,.eu-point:focus-visible{outline:none}.eu-focus{stroke:var(--focus-ring);stroke-width:1.5;opacity:0;pointer-events:none}.eu-point:focus-visible .eu-focus{opacity:1}
+.country-mark{pointer-events:none}.eu-point{pointer-events:all;cursor:pointer}.eu-point:focus,.eu-point:focus-visible{outline:none}.eu-focus{stroke:var(--focus-ring);stroke-width:3;opacity:0;pointer-events:none}.eu-point:focus-visible .eu-focus{opacity:1}
