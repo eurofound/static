@@ -1,702 +1,1005 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Housing Data Dashboard</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flag-icon-css/6.6.6/css/flag-icons.min.css">
-    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
-    <style>
-        /* CHANGED: Background to white */
-        :root { --primary: #0B7189; --secondary: #1F2937; --bg: #ffffff; --white: #ffffff; --border: #e2e8f0; --orange: #ea580c; --green: #047857; }
-        
-        /* CHANGED: Reduced padding */
-        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--secondary); margin: 0; padding: 15px; }
-        
-        /* CHANGED: Tighter layout constraints */
-        .container { max-width: 1400px; margin: 0 auto; display: flex; flex-direction: column; min-height: 90vh; gap: 15px; }
-        
-        .header-card { background: var(--white); border-radius: 8px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 10px; border: 1px solid var(--border); }
-        .controls-row { display: flex; gap: 30px; align-items: flex-end; justify-content: space-between; }
-        .ctrl-group { flex: 1; position: relative; }
-        .ctrl-group label { display: block; font-size: 11px; font-weight: 700; color: #64748b; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
-        
-        /* Custom Select */
-        .custom-select-wrapper { position: relative; user-select: none; width: 100%; }
-        .custom-select { position: relative; display: flex; flex-direction: column; }
-        .custom-select__trigger { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; font-size: 15px; font-weight: 400; color: #333; background: #fff; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
-        .custom-options { position: absolute; display: block; top: 100%; left: 0; right: 0; border: 1px solid var(--border); border-top: 0; background: #fff; opacity: 0; visibility: hidden; z-index: 100; max-height: 400px; overflow-y: auto; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); border-radius: 0 0 6px 6px; transition: all 0.2s; }
-        .custom-select.open .custom-options { opacity: 1; visibility: visible; }
-        .custom-option { padding: 10px 16px; font-size: 14px; cursor: pointer; display: flex; align-items: center; }
-        .custom-option:hover { background-color: #f1f5f9; color: var(--primary); }
-        .arrow { width: 10px; height: 10px; border-right: 2px solid #999; border-bottom: 2px solid #999; transform: rotate(45deg); margin-top: -4px; transition: 0.2s; }
-        .open .arrow { transform: rotate(-135deg); margin-top: 2px; }
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Housing policies across Member States</title>
+  <script>
+    // The languages this embed is translated into, English first. The embed script announces them.
+    var EF_LANGUAGES = ['en'];
 
-        .search-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-        .tag { background: #e0f2fe; color: var(--primary); padding: 4px 10px; border-radius: 4px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
-        .tag-remove { cursor: pointer; font-weight: bold; font-size: 14px; opacity: 0.6; }
-        .search-box { width: 100%; padding: 12px 16px; border: 1px solid var(--border); border-radius: 6px; font-family: inherit; font-size: 15px; box-sizing: border-box; outline: none; }
-        
-        .tabs { display: flex; gap: 10px; margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-        .tab { padding: 8px 18px; background: transparent; border-radius: 20px; cursor: pointer; font-weight: 600; color: #64748b; transition: all 0.2s; font-size: 14px; }
-        .tab:hover { color: var(--primary); background: #f0f9ff; }
-        .tab.active { background: var(--primary); color: white; }
+    // Before first paint: the theme (?theme= from the site, else the OS) and the canvas colour
+    // that goes with it, the language (?lang= if the embed has it, else English), and whether
+    // we're framed.
+    (function () {
+      var root = document.documentElement;
+      var params = new URLSearchParams(location.search);
+      var t = params.get('theme');
+      if (t !== 'light' && t !== 'dark') {
+        t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      root.dataset.theme = t;
+      document.querySelector('meta[name="color-scheme"]').content = t;
+      var lang = params.get('lang');
+      root.lang = EF_LANGUAGES.indexOf(lang) >= 0 ? lang : 'en';
+      if (window.parent !== window) root.dataset.embedded = '';
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.bunny.net" crossorigin />
+  <link rel="stylesheet" href="https://www.eurofound.europa.eu/api/embed/v2/theme.css" />
+  <style>
+    [hidden] { display: none !important; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-        .card { background: var(--white); border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); border: 1px solid var(--border); display: flex; flex-direction: column; height: 100%; }
-        .card-header { background: #f8fafc; padding: 15px 20px; font-weight: 700; border-bottom: 1px solid var(--border); color: #334155; font-size: 15px; }
-        .card-body { padding: 20px; flex: 1; display: flex; flex-direction: column; gap: 15px; }
+    .dashboard { display: flex; flex-direction: column; gap: 18px; }
+    .dashboard > *, .panel > * { min-width: 0; }
+    .panel { display: flex; flex-direction: column; gap: 18px; }
 
-        .ghs-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; align-items: start; }
-        .span-full { grid-column: 1 / -1; }
-        .exclusion-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    /* Control sizes match the outcomes tab (housing.html) of the same data item. */
+    .ef-label { display: block; font-size: 16px; font-weight: 600; line-height: 1.4; margin: 0 0 8px; color: var(--foreground); }
+    .ef-select, .ef-chip { min-height: 44px; font-size: 16px; }
+    .ef-tabs { flex-wrap: wrap; overflow: visible; gap: 4px 16px; }
+    .ef-tab { font-size: 17px; padding: 10px 4px; }
 
-        .demo-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
-        .demo-label { color: #64748b; font-size: 14px; }
-        .demo-val { font-size: 18px; font-weight: 700; color: var(--primary); }
+    .controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 18px 20px; align-items: start; }
+    .controls > * { min-width: 0; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
 
-        /* Updated Bar Chart Styles */
-        .bar-container { margin-bottom: 15px; }
-        .bar-header { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; color: #475569; font-weight: 600; }
-        .bar-wrapper { position: relative; width: 100%; height: 12px; }
-        .bar-fill { background: var(--orange); height: 100%; border-radius: 6px; position: absolute; left: 0; top: 0; }
-        .bar-label-val { position: absolute; font-size: 12px; font-weight: 700; color: #334155; top: -2px; padding-left: 8px; white-space: nowrap; }
+    /* Country picker */
+    .dropdown-wrapper { position: relative; }
+    .select-value { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .select-value > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .country-flag { width: 24px; height: 18px; object-fit: cover; flex: none; border-radius: 1px; }
+    .picker {
+      position: absolute; top: calc(100% + 4px); left: 0; z-index: 20;
+      width: min(560px, calc(100vw - 24px)); max-height: 370px; overflow-y: auto;
+    }
+    .picker .opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: 2px 16px; }
+    .picker label { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px; border-radius: 4px; cursor: pointer; }
+    .picker label:hover { background: var(--hover); }
+    .picker input { margin: 0; width: 18px; height: 18px; flex: none; }
 
-        /* Updated Horizontal Bar Styles */
-        .hbar-row { display: flex; align-items: center; margin-bottom: 12px; }
-        .hbar-label { width: 80px; font-size: 13px; font-weight: 600; color: #334155; }
-        .hbar-wrapper { flex: 1; height: 24px; position: relative; }
-        .hbar-fill { height: 100%; background: var(--primary); border-radius: 4px; position: absolute; left: 0; }
-        .hbar-val { position: absolute; font-size: 12px; font-weight: 700; color: #334155; top: 4px; padding-left: 8px; white-space: nowrap; }
+    /* Indicator search */
+    .search-input {
+      width: 100%; min-height: 44px; padding: 0 12px;
+      border: 1px solid var(--field-border); border-radius: calc(var(--radius) - 2px);
+      background: var(--field); color: var(--field-foreground); font-size: 16px;
+    }
+    .search-input::placeholder { color: var(--field-placeholder); }
+    .search-input:hover { border-color: var(--foreground); }
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .tags:empty { display: none; }
+    .ef-chip.tag { display: inline-flex; align-items: center; gap: 6px; }
+    .tag svg { width: 14px; height: 14px; fill: currentColor; }
 
-        /* Policy Blocks */
-        .policy-block { border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 24px; overflow: hidden; background: #fff; }
-        .policy-head { background: #f1f5f9; padding: 12px 16px; font-weight: 700; color: #334155; font-size: 14px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
-        .policy-type-badge { background: #e0f2fe; color: #0284c7; padding: 2px 8px; border-radius: 4px; font-size: 11px; text-transform: uppercase; font-weight: 700; border: 1px solid #bae6fd; margin-left: 10px; }
-        
-        .policy-grid { display: grid; grid-template-columns: 1fr; gap: 0; }
-        .policy-panel { padding: 16px; }
-        .panel-label { font-size: 11px; text-transform: uppercase; color: #94a3b8; font-weight: 700; margin-bottom: 10px; }
-        .reg-item { font-size: 13px; margin-bottom: 6px; position: relative; padding-left: 20px; line-height: 1.4; }
-        .reg-item.true::before { content: "✔"; color: var(--green); font-weight: bold; position: absolute; left: 0; top: 0; }
-        .details-table { width: 100%; font-size: 13px; border-collapse: collapse; margin-top: 8px; }
-        .details-table td { padding: 4px 0; vertical-align: top; border-bottom: 1px solid #f8fafc; }
-        .details-table td:first-child { color: #64748b; width: 45%; padding-right: 10px; }
-        .details-table td:last-child { font-weight: 600; color: #334155; }
+    /* View */
+    #export-area { display: flex; flex-direction: column; gap: 16px; }
+    .view-title { margin: 0; font-size: 1.25rem; line-height: 1.3; }
+    .status:empty { display: none; }
+    .status { color: var(--muted-foreground); }
+    .stack { display: flex; flex-direction: column; gap: 24px; }
+    .stack > *, .grid > *, .policy-list > * { min-width: 0; }
+    .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); align-items: start; }
+    .span-full { grid-column: 1 / -1; }
+    .policy-list { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); }
+    .part-title { margin: 0 0 12px; font-size: 1.0625rem; line-height: 1.35; }
+    .empty { margin: 0; color: var(--muted-foreground); }
 
-        .line-chart { width: 100%; height: 300px; overflow: visible; }
-        .line-legend { display: flex; gap: 15px; justify-content: center; margin-bottom: 10px; font-size: 12px; font-weight: 600; }
-        .legend-item { display: flex; align-items: center; gap: 5px; }
-        .dot { width: 8px; height: 8px; border-radius: 50%; }
-        
-        .chart-tooltip { position: absolute; background: rgba(0,0,0,0.85); color: white; padding: 8px 12px; border-radius: 4px; font-size: 12px; pointer-events: none; opacity: 0; transition: opacity 0.2s; z-index: 100; transform: translate(-50%, -120%); white-space: nowrap; }
+    .card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+    .card-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px;
+      padding: 12px 16px; background: var(--surface-muted); border-bottom: 1px solid var(--border);
+    }
+    .card-head h3 { margin: 0; font-size: 1rem; line-height: 1.35; }
+    .card-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .badge {
+      padding: 1px 8px; border: 1px solid var(--border-strong); border-radius: 999px;
+      font-size: 0.8125rem; font-weight: 600; color: var(--muted-foreground);
+    }
+    .ef-embed .panel-label {
+      margin: 0; font-family: var(--font-source-sans-3); font-size: 0.8125rem; font-weight: 700;
+      letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted-foreground);
+    }
 
-        .flag-icon { margin-right: 12px; border-radius: 2px; box-shadow: 0 0 1px rgba(0,0,0,0.2); }
-        .empty-state { text-align: center; padding: 60px; color: #94a3b8; font-style: italic; }
+    /* Policy requirements and details */
+    .reqs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+    .reqs li { display: flex; gap: 8px; align-items: flex-start; font-size: 0.9375rem; line-height: 1.4; }
+    .reqs svg { width: 16px; height: 16px; flex: none; margin-top: 3px; fill: currentColor; }
+    .details { width: 100%; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.4; }
+    .details th, .details td { padding: 6px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+    .details th { width: 50%; padding-right: 12px; font-weight: 400; color: var(--muted-foreground); }
+    .details td { font-weight: 600; overflow-wrap: anywhere; }
+    .details tr:last-child > * { border-bottom: 0; }
 
-        .footer-note { margin-top: auto; padding-top: 20px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 15px; }
-        .footer-top { display: flex; align-items: flex-start; gap: 30px; }
-        .footer-logo { height: 35px; }
-        .footer-text { font-size: 11px; color: #94a3b8; line-height: 1.5; }
-        .source-label { font-weight: 700; color: #64748b; margin-right: 5px; }
+    /* Key figures */
+    .stats { margin: 0; }
+    .stats > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .stats > div:first-child { padding-top: 0; }
+    .stats > div:last-child { border-bottom: 0; padding-bottom: 0; }
+    .stats dt { color: var(--muted-foreground); }
+    .stats dd { margin: 0; font-size: 1.125rem; font-weight: 700; color: var(--heading); text-align: right; font-variant-numeric: tabular-nums; }
 
-        .footnote-area { margin-top: 10px; padding-top: 15px; border-top: 1px dotted #cbd5e1; font-size: 11px; color: #64748b; line-height: 1.5; }
-        .footnote-item { margin-bottom: 4px; }
+    /* Bars */
+    .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+    .bar-name { display: block; margin-bottom: 4px; font-size: 0.9375rem; line-height: 1.3; }
+    .bar-line { display: flex; align-items: center; gap: 8px; }
+    .bar-fill { flex: none; height: 14px; min-width: 2px; width: calc((100% - 4.5rem) * var(--w) / 100); border-radius: 2px; background: var(--chart-1); }
+    .bar-val { font-size: 0.875rem; font-weight: 700; color: var(--chart-label-strong); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-        @media (max-width: 900px) {
-            .ghs-grid, .exclusion-grid { grid-template-columns: 1fr; }
-            .controls-row { flex-direction: column; align-items: stretch; gap: 15px; }
-            .container { padding: 15px; }
-            .footer-top { flex-direction: column; gap: 15px; }
-        }
-    </style>
+    /* Price and rent trend: lines in SVG, text in HTML so exports use the site's fonts. */
+    .legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.875rem; }
+    .legend li { display: flex; align-items: center; gap: 6px; }
+    .legend .key { width: 18px; height: 3px; border-radius: 2px; }
+    .trend { position: relative; aspect-ratio: 2 / 1; min-height: 200px; max-height: 320px; }
+    .plot { position: absolute; top: 28px; right: 24px; bottom: 30px; left: 44px; }
+    .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .plot .grid-line { stroke: var(--chart-grid); stroke-width: 1; stroke-dasharray: 4 4; }
+    .plot .axis-line { stroke: var(--chart-axis); stroke-width: 1; }
+    .plot .line { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+    .series-prices { --series: var(--chart-1); }
+    .series-rents { --series: var(--chart-2); }
+    .plot .line, .legend .key { stroke: var(--series); background: var(--series); }
+    .tick-y, .tick-x, .dot, .val { position: absolute; }
+    .tick-y { right: calc(100% + 8px); transform: translateY(-50%); font-size: 13px; color: var(--chart-label); font-variant-numeric: tabular-nums; }
+    .tick-x { top: calc(100% + 6px); transform: translateX(-50%); font-size: 13px; font-weight: 600; color: var(--chart-label); }
+    .dot { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--series); box-shadow: 0 0 0 2px var(--surface); }
+    .val { transform: translate(-50%, calc(-100% - 7px)); font-size: 13px; font-weight: 700; color: var(--chart-label-strong); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .val.below { transform: translate(-50%, 7px); }
+
+    /* View-specific notes */
+    .notes { margin: 0; padding: 0; list-style: none; max-width: 75rem; font-size: 0.875rem; line-height: 1.5; color: var(--muted-foreground); }
+    .notes li + li { margin-top: 4px; }
+    .notes strong { font-weight: 600; color: var(--foreground); }
+
+    @media (max-width: 640px) {
+      .controls { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+      .ef-tabs { gap: 0 12px; }
+      .ef-tab { font-size: 15px; }
+      .ef-chip { padding-inline: 12px; }
+    }
+  </style>
 </head>
-<body>
+<body class="ef-embed">
 
-<div class="container" id="dashboard-container">
-    <div class="header-card" data-html2canvas-ignore="true">
-        <div class="controls-row">
-            <div class="ctrl-group">
-                <label>Select Country</label>
-                <div class="custom-select-wrapper">
-                    <div class="custom-select">
-                        <div class="custom-select__trigger">
-                            <span id="selected-val"><span class="fi fi-eu flag-icon"></span> Select Country</span>
-                            <div class="arrow"></div>
-                        </div>
-                        <div class="custom-options" id="country-options"></div>
-                    </div>
-                </div>
-            </div>
-            <div class="ctrl-group" style="flex:2;">
-                <label>Search Indicators</label>
-                <div class="search-tags" id="searchTags"></div>
-                <input type="text" id="searchBox" class="search-box" list="searchList" placeholder="Search for any policy, rule or statistic...">
-                <datalist id="searchList"></datalist>
-            </div>
-            </div>
-    </div>
-
-    <div class="tabs" id="tabContainer" data-html2canvas-ignore="true"></div>
-
-    <div id="subControls" style="display:none; margin-bottom:20px;" data-html2canvas-ignore="true">
-        <label style="font-size:11px; font-weight:700; color:#64748b; margin-bottom:5px; display:block;">SELECT TOPIC:</label>
-        <select id="affordabilitySelect" class="search-box" style="width: auto; min-width: 300px;"></select>
-    </div>
-
-    <div id="content"></div>
-
-    <div class="footer-note">
-        <div class="footer-top">
-            <img src="https://raw.githubusercontent.com/eurofound/static/gh-pages/ejm/logo.svg" alt="Eurofound" class="footer-logo">
-            <div class="footer-text" id="footer-sources">
-                <span class="source-label">Source:</span> Eurostat / National Sources
-            </div>
+<div class="dashboard">
+  <div class="controls">
+    <div id="country-field">
+      <span class="ef-label" id="country-label">Country</span>
+      <div class="dropdown-wrapper">
+        <button type="button" id="country-toggle" class="ef-select" aria-expanded="false" aria-controls="country-list" aria-labelledby="country-label country-value">
+          <span class="select-value" id="country-value"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
+        </button>
+        <div id="country-list" class="picker ef-popover" hidden>
+          <div class="opts" role="radiogroup" aria-labelledby="country-label"></div>
         </div>
+      </div>
     </div>
+    <div id="search-field">
+      <label class="ef-label" for="search">Find an indicator</label>
+      <input type="text" id="search" class="search-input" list="search-list" autocomplete="off" placeholder="Search for any policy, rule or statistic…" />
+      <datalist id="search-list"></datalist>
+      <div class="tags" id="tags" aria-label="Selected indicators"></div>
+    </div>
+  </div>
+
+  <div class="ef-tabs" role="tablist" aria-label="Policy areas" id="tabs"></div>
+
+  <div class="panel" id="panel" role="tabpanel">
+    <div id="topic-field" role="group" aria-labelledby="topic-label" hidden>
+      <span class="ef-label" id="topic-label">Topic</span>
+      <div class="chip-row" id="topics"></div>
+    </div>
+
+    <div id="export-area">
+      <h2 class="view-title" id="view-title"></h2>
+      <div id="status" class="status" role="status">Loading…</div>
+      <div id="content"></div>
+      <ul class="notes" id="notes" hidden></ul>
+    </div>
+  </div>
 </div>
 
 <script>
-    // -------------------------------------------------------------
-    // CONFIGURATION
-    // -------------------------------------------------------------
-    const DATA_URL = "./housing_data.json"; 
-    const COUNTRIES = ["Austria", "Belgium", "Bulgaria", "Croatia", "Cyprus", "Czechia", "Denmark", "Estonia", "Finland", "France", "Germany", "Greece", "Hungary", "Ireland", "Italy", "Latvia", "Lithuania", "Luxembourg", "Malta", "Netherlands", "Poland", "Portugal", "Romania", "Slovakia", "Slovenia", "Spain", "Sweden"];
-    const FLAG_MAP = {'Austria':'at','Belgium':'be','Bulgaria':'bg','Croatia':'hr','Cyprus':'cy','Czechia':'cz','Denmark':'dk','Estonia':'ee','Finland':'fi','France':'fr','Germany':'de','Greece':'gr','Hungary':'hu','Ireland':'ie','Italy':'it','Latvia':'lv','Lithuania':'lt','Luxembourg':'lu','Malta':'mt','Netherlands':'nl','Poland':'pl','Portugal':'pt','Romania':'ro','Slovakia':'sk','Slovenia':'si','Spain':'es','Sweden':'se','United Kingdom':'gb'};
+  // -------------------------------------------------------------
+  // CONFIGURATION
+  // -------------------------------------------------------------
+  const DATA_URL = './housing_data.json';
+  const FLAG_PATH = '../assets/flags/4-3/';
+  const DATASET_TITLE = 'Housing policies across Member States';
+  const COUNTRIES = ['Austria', 'Belgium', 'Bulgaria', 'Croatia', 'Cyprus', 'Czechia', 'Denmark', 'Estonia', 'Finland', 'France', 'Germany', 'Greece', 'Hungary', 'Ireland', 'Italy', 'Latvia', 'Lithuania', 'Luxembourg', 'Malta', 'Netherlands', 'Poland', 'Portugal', 'Romania', 'Slovakia', 'Slovenia', 'Spain', 'Sweden'];
+  const FLAG_MAP = {'Austria':'at','Belgium':'be','Bulgaria':'bg','Croatia':'hr','Cyprus':'cy','Czechia':'cz','Denmark':'dk','Estonia':'ee','Finland':'fi','France':'fr','Germany':'de','Greece':'gr','Hungary':'hu','Ireland':'ie','Italy':'it','Latvia':'lv','Lithuania':'lt','Luxembourg':'lu','Malta':'mt','Netherlands':'nl','Poland':'pl','Portugal':'pt','Romania':'ro','Slovakia':'sk','Slovenia':'si','Spain':'es','Sweden':'se'};
 
-    const LABEL_MAP = {
-        "Social housing": "Social housing tenancy required",
-        "Private rental": "Private rental tenancy required",
-        "People": "Household composition",
-        "No benefits": "Not receiving other benefits",
-        "Other benefits": "Must be receiving other benefits",
-        "Income": "Income below threshold",
-        "Income-tested?": "Income-tested",
-        "Housing costs > threshold": "Housing costs above threshold",
-        "Employed": "Employment required",
-        "Unemployed": "Unemployment status required",
-        "Specific demo group": "Specific demographic group",
-        "Interest": "Interest Rate",
-        "Max %": "Max % of costs covered",
-        "Max sum": "Max available sum",
-        "Calculation based on?": "Calculation method",
-        "Regulated how?": "Subsequent increase regulation method",
-        "Exceptions to increase amount for renovations": "Exceptions for major/climate renovations",
-        "Type of measure": "Measure Type"
+  const LABEL_MAP = {
+    "Social housing": "Social housing tenancy required",
+    "Private rental": "Private rental tenancy required",
+    "People": "Household composition",
+    "No benefits": "Not receiving other benefits",
+    "Other benefits": "Must be receiving other benefits",
+    "Income": "Income below threshold",
+    "Income-tested?": "Income-tested",
+    "Housing costs > threshold": "Housing costs above threshold",
+    "Employed": "Employment required",
+    "Unemployed": "Unemployment status required",
+    "Specific demo group": "Specific demographic group",
+    "Interest": "Interest Rate",
+    "Max %": "Max % of costs covered",
+    "Max sum": "Max available sum",
+    "Calculation based on?": "Calculation method",
+    "Regulated how?": "Subsequent increase regulation method",
+    "Exceptions to increase amount for renovations": "Exceptions for major/climate renovations",
+    "Type of measure": "Measure Type"
+  };
+
+  const PUBLIC_SPENDING_MAX_SCALE = 2.5;
+  const LEAVING_HOME_MAX_SCALE = 40;
+
+  const SEARCH_INDEX = [{"label": "Housing Allowances", "section": "Affordability", "parent": "Housing Allowances", "type": "parent"}, {"label": "Tax Relief", "section": "Affordability", "parent": "Tax Relief", "type": "parent"}, {"label": "Rent Regulations", "section": "Affordability", "parent": "Rent Regulations", "type": "parent"}, {"label": "Mortgage Market", "section": "Affordability", "parent": "Mortgage Market", "type": "parent"}, {"label": "Construction Subsidies", "section": "Affordability", "parent": "Construction Subsidies", "type": "parent"}, {"label": "Homebuying Subsidies", "section": "Affordability", "parent": "Homebuying Subsidies", "type": "parent"}, {"label": "Social Housing", "section": "Affordability", "parent": "Social Housing", "type": "parent"}, {"label": "House Prices Trend", "section": "General Housing System", "parent": "House Prices Trend", "type": "parent"}, {"label": "Rent Prices Trend", "section": "General Housing System", "parent": "Rent Prices Trend", "type": "parent"}, {"label": "Housing Completions", "section": "General Housing System", "parent": "Housing Completions", "type": "parent"}, {"label": "Housing Stock", "section": "General Housing System", "parent": "Housing Stock", "type": "parent"}, {"label": "Population", "section": "General Housing System", "parent": "Population", "type": "parent"}, {"label": "Households", "section": "General Housing System", "parent": "Households", "type": "parent"}, {"label": "Public Spending", "section": "General Housing System", "parent": "Public Spending", "type": "parent"}, {"label": "Short-term Regulations", "section": "General Housing System", "parent": "Short-term Regulations", "type": "parent"}, {"label": "Homelessness", "section": "Exclusion", "parent": "Homelessness", "type": "parent"}, {"label": "Age of Leaving Home", "section": "Exclusion", "parent": "Age of Leaving Home", "type": "parent"}, {"label": "Living with Parents", "section": "Exclusion", "parent": "Living with Parents", "type": "parent"}];
+  const SOURCES = {"Mortgage Market": "European Mortgage Federation (2025), Hypostat 2025", "Homelessness": "FEANTSA and Fondation pour le Logement (2025); Szeintuch (2024); National Strategies", "Public Spending": "OECD Affordable Housing Database; Eurostat 2023 (gov_10a_exp)", "Short-term Regulations": "AirBnb 'responsible hosting' guides; National sources", "Social Housing": "OECD Affordable Housing Database; National sources", "Tax Relief": "OECD Affordable Housing Database; National sources", "Rent Regulations": "TENLAW project reports (2013-14); OECD Affordable Housing Database; National sources", "Housing Allowances": "OECD Affordable Housing Database; National sources", "Homebuying Subsidies": "OECD Affordable Housing Database; National sources", "Construction Subsidies": "National sources", "Households": "Eurostat", "Population": "Eurostat", "Housing Completions": "Hypostat 2025 report", "Rent Prices Trend": "Eurostat", "Housing Stock": "Hypostat 2025 report", "House Prices Trend": "Eurostat", "Age of Leaving Home": "Eurostat", "Living with Parents": "Eurostat"};
+
+  const SECTIONS = ['Affordability', 'General Housing System', 'Exclusion'];
+  const SECTION_IDS = {'Affordability': 'affordability', 'General Housing System': 'general', 'Exclusion': 'exclusion'};
+  const TOPICS = SEARCH_INDEX.filter(i => i.section === 'Affordability' && i.type === 'parent').map(i => i.label);
+  const GENERAL_ITEMS = ['House Prices Trend', 'Rent Prices Trend', 'Housing Stock', 'Population', 'Households', 'Housing Completions', 'Public Spending', 'Short-term Regulations'];
+  // Stable colour per series, whatever the view.
+  const TREND_SERIES = {'House Prices Trend': {name: 'House prices', cls: 'series-prices'}, 'Rent Prices Trend': {name: 'Rents', cls: 'series-rents'}};
+  const INDEX_UNIT = 'Index 2015 = 100';
+
+  const LANG = document.documentElement.lang || 'en';
+  const nf = new Intl.NumberFormat(LANG);
+  const nf1 = new Intl.NumberFormat(LANG, {minimumFractionDigits: 1, maximumFractionDigits: 1});
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const isNum = (v) => v !== null && v !== '' && v !== 'N/A' && !isNaN(Number(v));
+  const flagImg = (country) => FLAG_MAP[country] ? `<img class="country-flag" src="${FLAG_PATH}${FLAG_MAP[country]}.svg" alt="" width="24" height="18">` : '';
+  const ICON_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>';
+  const ICON_CLOSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>';
+
+  let DB = null;
+  let activePartly = false;
+  const state = readViewFromUrl();
+
+  // -------------------------------------------------------------
+  // VIEW IN THE URL
+  // -------------------------------------------------------------
+  function readViewFromUrl() {
+    const p = new URLSearchParams(location.search);
+    const code = (p.get('country') || '').toLowerCase();
+    const find = (p.get('find') || '').split(',').map((s) => s.trim()).filter(Boolean)
+      .map((s) => SEARCH_INDEX.find((i) => slug(i.label) === s)).filter(Boolean);
+    return {
+      country: COUNTRIES.find((c) => FLAG_MAP[c] === code) || COUNTRIES[0],
+      section: SECTIONS.find((s) => SECTION_IDS[s] === p.get('view')) || SECTIONS[0],
+      topic: TOPICS.find((t) => slug(t) === p.get('topic')) || TOPICS[0],
+      searchTags: [...new Set(find)],
     };
+  }
 
-    const PUBLIC_SPENDING_MAX_SCALE = 2.5;
+  /** The whole view, leaving out what's at its default. */
+  function viewParams() {
+    const out = {};
+    if (state.country !== COUNTRIES[0]) out.country = FLAG_MAP[state.country].toUpperCase();
+    if (state.section !== SECTIONS[0]) out.view = SECTION_IDS[state.section];
+    if (state.topic !== TOPICS[0]) out.topic = slug(state.topic);
+    if (state.searchTags.length) out.find = state.searchTags.map((t) => slug(t.label)).join(',');
+    return out;
+  }
 
-    const SEARCH_INDEX = [{"label": "Housing Allowances", "section": "Affordability", "parent": "Housing Allowances", "type": "parent"}, {"label": "Tax Relief", "section": "Affordability", "parent": "Tax Relief", "type": "parent"}, {"label": "Rent Regulations", "section": "Affordability", "parent": "Rent Regulations", "type": "parent"}, {"label": "Mortgage Market", "section": "Affordability", "parent": "Mortgage Market", "type": "parent"}, {"label": "Construction Subsidies", "section": "Affordability", "parent": "Construction Subsidies", "type": "parent"}, {"label": "Homebuying Subsidies", "section": "Affordability", "parent": "Homebuying Subsidies", "type": "parent"}, {"label": "Social Housing", "section": "Affordability", "parent": "Social Housing", "type": "parent"}, {"label": "House Prices Trend", "section": "General Housing System", "parent": "House Prices Trend", "type": "parent"}, {"label": "Rent Prices Trend", "section": "General Housing System", "parent": "Rent Prices Trend", "type": "parent"}, {"label": "Housing Completions", "section": "General Housing System", "parent": "Housing Completions", "type": "parent"}, {"label": "Housing Stock", "section": "General Housing System", "parent": "Housing Stock", "type": "parent"}, {"label": "Population", "section": "General Housing System", "parent": "Population", "type": "parent"}, {"label": "Households", "section": "General Housing System", "parent": "Households", "type": "parent"}, {"label": "Public Spending", "section": "General Housing System", "parent": "Public Spending", "type": "parent"}, {"label": "Short-term Regulations", "section": "General Housing System", "parent": "Short-term Regulations", "type": "parent"}, {"label": "Homelessness", "section": "Exclusion", "parent": "Homelessness", "type": "parent"}, {"label": "Age of Leaving Home", "section": "Exclusion", "parent": "Age of Leaving Home", "type": "parent"}, {"label": "Living with Parents", "section": "Exclusion", "parent": "Living with Parents", "type": "parent"}];
-    const SOURCES = {"Mortgage Market": "European Mortgage Federation (2025), Hypostat 2025", "Homelessness": "FEANTSA and Fondation pour le Logement (2025); Szeintuch (2024); National Strategies", "Public Spending": "OECD Affordable Housing Database; Eurostat 2023 (gov_10a_exp)", "Short-term Regulations": "AirBnb 'responsible hosting' guides; National sources", "Social Housing": "OECD Affordable Housing Database; National sources", "Tax Relief": "OECD Affordable Housing Database; National sources", "Rent Regulations": "TENLAW project reports (2013-14); OECD Affordable Housing Database; National sources", "Housing Allowances": "OECD Affordable Housing Database; National sources", "Homebuying Subsidies": "OECD Affordable Housing Database; National sources", "Construction Subsidies": "National sources", "Households": "Eurostat", "Population": "Eurostat", "Housing Completions": "Hypostat 2025 report", "Rent Prices Trend": "Eurostat", "Housing Stock": "Hypostat 2025 report", "House Prices Trend": "Eurostat", "Age of Leaving Home": "Eurostat", "Living with Parents": "Eurostat"};
-
-    let DB = {}; 
-    let state = {
-        country: COUNTRIES[0] || null,
-        section: "Affordability",
-        subIndicator: null,
-        searchTags: [],
-        activePartly: false 
-    };
-
-    // -------------------------------------------------------------
-    // DATA LOADING
-    // -------------------------------------------------------------
-    async function loadData() {
-        const container = document.getElementById('content');
-        container.innerHTML = '<div class="empty-state">Loading data...</div>';
-        try {
-            const response = await fetch(DATA_URL);
-            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-            DB = await response.json();
-            init(); 
-        } catch (e) {
-            console.error(e);
-            container.innerHTML = `<div class="empty-state" style="color:red;">Failed to load data.<br><small>${e.message}</small></div>`;
-        }
+  // -------------------------------------------------------------
+  // DATA LOADING
+  // -------------------------------------------------------------
+  async function loadData() {
+    try {
+      const response = await fetch(DATA_URL);
+      if (!response.ok) throw new Error(`HTTP error ${response.status}`);
+      DB = await response.json();
+    } catch (e) {
+      console.error(e);
+      $('status').innerHTML = '<div class="ef-notice ef-notice--danger">The housing policy data could not be loaded. Please try again later.</div>';
+      return;
     }
+    init();
+    render();
+    markReady();
+  }
 
-    // -------------------------------------------------------------
-    // HELPERS & TRANSFORMS
-    // -------------------------------------------------------------
-    function formatValue(key, val) {
-        if (val === 'N/A' || val === null) return 'N/A';
-        if (val === "0.0" || val === 0) return "No";
-        if (val === "1.0" || val === 1) return "Yes";
+  // -------------------------------------------------------------
+  // HELPERS & TRANSFORMS
+  // -------------------------------------------------------------
+  const PERCENT_KEYS = ["Stock %", "Max %", "Max % covered", "Interest", "Interest/fee rate", "Avg rate on new loans %", "Outstanding loans to disposable income ratio %", "% of lending with variable interest rate"];
+  const CURRENCY_KEYS = ["Max sum", "Capped at", "Avg mortgage amount"];
 
-        const isPercentageKey = ["Stock %", "Max %", "Max % covered", "Interest", "Interest/fee rate", "Avg rate on new loans %", "Outstanding loans to disposable income ratio %", "% of lending with variable interest rate"].includes(key) || key.includes("%");
-        let num = Number(val);
-        if (isNaN(num)) return val;
+  /** A detail value as { text } for screen, and { value, unit } for the CSV. */
+  function parseValue(key, val) {
+    if (val === 'N/A' || val === null || val === undefined) return {text: 'N/A', value: '', unit: ''};
+    if (val === "0.0" || val === 0) return {text: 'No', value: 'No', unit: ''};
+    if (val === "1.0" || val === 1) return {text: 'Yes', value: 'Yes', unit: ''};
+    const num = Number(val);
+    if (val === '' || isNaN(num)) return {text: String(val), value: String(val), unit: ''};
+    const round = (n) => Math.round(n * 1e6) / 1e6;
 
-        // Special handling for Reduction/Amount
-        if (key === "Reduction/ amount") {
-            if (num <= 1.0 && num > 0) return (num * 100).toFixed(0) + '%'; 
-            return '€' + num.toLocaleString('en-US'); 
-        }
-
-        if (isPercentageKey) {
-            if (num <= 1.0 && num !== 0) return (num * 100).toFixed(1) + '%';
-            return num.toFixed(1) + '%';
-        }
-
-        const isCurrencyKey = ["Max sum", "Capped at", "Avg mortgage amount"].includes(key);
-        if (isCurrencyKey) return '€' + num.toLocaleString('en-US');
-
-        return num.toLocaleString('en-US');
+    // Special handling for Reduction/Amount
+    if (key === "Reduction/ amount") {
+      if (num <= 1.0 && num > 0) return {text: (num * 100).toFixed(0) + '%', value: round(num * 100), unit: '%'};
+      return {text: '€' + nf.format(num), value: num, unit: 'EUR'};
     }
-
-    function cleanLabel(text) {
-        let clean = text.replace(/\?$/, "");
-        clean = LABEL_MAP[clean] || clean;
-        return clean.charAt(0).toUpperCase() + clean.slice(1);
+    if (PERCENT_KEYS.includes(key) || key.includes('%')) {
+      const pct = (num <= 1.0 && num !== 0) ? num * 100 : num;
+      return {text: pct.toFixed(1) + '%', value: round(pct), unit: '%'};
     }
+    if (CURRENCY_KEYS.includes(key)) return {text: '€' + nf.format(num), value: num, unit: 'EUR'};
+    return {text: nf.format(num), value: num, unit: ''};
+  }
 
-    function formatNumber(num) {
-        if(num === 'N/A' || num === null) return 'N/A';
-        const n = Number(num);
-        if(isNaN(n)) return num;
-        return n.toLocaleString('en-US');
+  function cleanLabel(text) {
+    let clean = String(text).replace(/\?$/, "");
+    const partly = clean.match(/^(.*?)\s*\(Partly\)$/);
+    if (partly) clean = (LABEL_MAP[partly[1]] || LABEL_MAP[partly[1] + '?'] || partly[1]) + ' (Partly)';
+    else clean = LABEL_MAP[clean] || LABEL_MAP[text] || clean;
+    return clean.charAt(0).toUpperCase() + clean.slice(1);
+  }
+
+  function formatNumber(num) {
+    if (!isNum(num)) return 'N/A';
+    return nf.format(Number(num));
+  }
+
+  function transformItem(item, indicatorLabel) {
+    const newItem = JSON.parse(JSON.stringify(item));
+    if (JSON.stringify(newItem).includes("Partly")) activePartly = true;
+
+    if (indicatorLabel === "Tax Relief" && newItem.details["Tax targeted"]) {
+      newItem.title = `${newItem.details["Tax targeted"]} - ${newItem.title}`;
+      delete newItem.details["Tax targeted"];
     }
-
-    function transformItem(item, indicatorLabel) {
-        let newItem = JSON.parse(JSON.stringify(item));
-        
-        if (JSON.stringify(newItem).includes("Partly")) state.activePartly = true;
-
-        if (indicatorLabel === "Tax Relief" && newItem.details["Tax targeted"]) {
-            newItem.title = `${newItem.details["Tax targeted"]} - ${newItem.title}`;
-            delete newItem.details["Tax targeted"];
-        }
-
-        if (newItem.details["Mortgage"]) {
-            if (newItem.details["Mortgage"] === "1.0" || newItem.details["Mortgage"] === 1) newItem.true_items.push("Mortgage required");
-            delete newItem.details["Mortgage"];
-        }
-        Object.keys(newItem.details).forEach(k => {
-            if (k.startsWith("Calculation method")) {
-                const val = newItem.details[k];
-                if (val === "0.0" || val === 0 || val === "False") delete newItem.details[k];
-            }
-        });
-        newItem.true_items = newItem.true_items.map(cleanLabel);
-        newItem.false_items = newItem.false_items.map(cleanLabel); 
-        return newItem;
+    if (newItem.details["Mortgage"]) {
+      if (newItem.details["Mortgage"] === "1.0" || newItem.details["Mortgage"] === 1) newItem.true_items.push("Mortgage required");
+      delete newItem.details["Mortgage"];
     }
+    Object.keys(newItem.details).forEach((k) => {
+      if (k.startsWith("Calculation method")) {
+        const val = newItem.details[k];
+        if (val === "0.0" || val === 0 || val === "False") delete newItem.details[k];
+      }
+    });
+    newItem.measureType = newItem.details["Type of measure"] || '';
+    delete newItem.details["Type of measure"];
+    newItem.true_items = newItem.true_items.map(cleanLabel);
+    newItem.false_items = newItem.false_items.map(cleanLabel);
+    return newItem;
+  }
 
-    // -------------------------------------------------------------
-    // RENDERERS
-    // -------------------------------------------------------------
-    function renderLineChart(prices, rents) {
-        if (!prices || !rents) return '<div style="text-align:center; padding:50px; color:#ccc;">No Data</div>';
-        const safePrices = prices || {};
-        const safeRents = rents || {};
-        const years = [...new Set([...Object.keys(safePrices), ...Object.keys(safeRents)])].sort();
-        if (years.length < 2) return '<div style="text-align:center; padding:50px; color:#ccc;">Insufficient Data</div>';
-
-        const allVals = [];
-        years.forEach(y => { 
-            if(safePrices[y] && safePrices[y] !== 'N/A') allVals.push(Number(safePrices[y])); 
-            if(safeRents[y] && safeRents[y] !== 'N/A') allVals.push(Number(safeRents[y])); 
-        });
-        
-        if(allVals.length === 0) return '<div style="text-align:center; padding:50px; color:#ccc;">No Data</div>';
-
-        const minVal = Math.min(...allVals);
-        const maxVal = Math.max(...allVals);
-        const min = Math.floor(minVal / 10) * 10 - 10;
-        const max = Math.ceil(maxVal / 10) * 10 + 10;
-        const range = max - min;
-
-        const width = 600; const height = 300;
-        const padding = { top: 20, right: 30, bottom: 40, left: 60 }; 
-        const chartW = width - padding.left - padding.right;
-        const chartH = height - padding.top - padding.bottom;
-        
-        const getX = (i) => padding.left + (i / (years.length - 1)) * chartW;
-        const getY = (val) => padding.top + chartH - ((val - min) / range) * chartH;
-
-        const makePath = (dataObj) => {
-            let d = '';
-            years.forEach((y, i) => {
-                const val = dataObj[y];
-                if (val && val !== 'N/A') d += (d ? 'L' : 'M') + `${getX(i)},${getY(val)}`;
-            });
-            return d;
-        };
-
-        const makePoints = (dataObj, color) => {
-            let pts = '';
-            years.forEach((y, i) => {
-                const val = dataObj[y];
-                if (val && val !== 'N/A') {
-                    pts += `<circle cx="${getX(i)}" cy="${getY(val)}" r="4" fill="${color}" stroke="white" stroke-width="2"/>`;
-                }
-            });
-            return pts;
-        };
-
-        let yAxisHtml = '';
-        let gridLinesHtml = '';
-        for (let v = min; v <= max; v += 10) {
-            const yPos = getY(v);
-            if(yPos >= padding.top && yPos <= height - padding.bottom) {
-                yAxisHtml += `<text x="${padding.left - 10}" y="${yPos + 5}" font-size="16" text-anchor="end" fill="#94a3b8">${v}</text>`;
-                gridLinesHtml += `<line x1="${padding.left}" y1="${yPos}" x2="${width - padding.right}" y2="${yPos}" stroke="#e2e8f0" stroke-dasharray="4"/>`;
-            }
-        }
-
-        let xLabelsHtml = '';
-        years.forEach((y, i) => {
-             xLabelsHtml += `<text x="${getX(i)}" y="${height-10}" font-size="16" font-weight="bold" text-anchor="middle" fill="#64748b" style="pointer-events:none;">${y}</text>`;
-        });
-
-        let hoverHtml = '';
-        years.forEach((y, i) => {
-            const pVal = safePrices[y] !== 'N/A' ? safePrices[y] : 'N/A';
-            const rVal = safeRents[y] !== 'N/A' ? safeRents[y] : 'N/A';
-            hoverHtml += `<rect x="${getX(i) - (chartW/years.length)/2}" y="${padding.top}" width="${chartW/years.length}" height="${chartH}" fill="transparent" 
-                onmouseover="showTooltip(event, '${y}', '${pVal}', '${rVal}')" 
-                onmouseout="hideTooltip()" style="cursor:pointer;" />`;
-        });
-
-        return `<div class="line-legend"><div class="legend-item"><div class="dot" style="background:#0B7189;"></div> House Prices</div><div class="legend-item"><div class="dot" style="background:#ea580c;"></div> Rents</div></div>
-        <div style="position:relative;"><svg class="line-chart" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet">
-            ${gridLinesHtml}
-            <line x1="${padding.left}" y1="${height-padding.bottom}" x2="${width-padding.right}" y2="${height-padding.bottom}" stroke="#cbd5e1" />
-            <line x1="${padding.left}" y1="${padding.top}" x2="${padding.left}" y2="${height-padding.bottom}" stroke="#cbd5e1" />
-            ${yAxisHtml}
-            ${xLabelsHtml}
-            <path d="${makePath(safePrices)}" fill="none" stroke="#0B7189" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" style="pointer-events:none;"/>
-            ${makePoints(safePrices, "#0B7189")}
-            <path d="${makePath(safeRents)}" fill="none" stroke="#ea580c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" style="pointer-events:none;"/>
-            ${makePoints(safeRents, "#ea580c")}
-            ${hoverHtml}
-        </svg><div id="chartTooltip" class="chart-tooltip"></div></div>`;
+  // -------------------------------------------------------------
+  // WHAT THE CURRENT VIEW SHOWS
+  // -------------------------------------------------------------
+  function currentView() {
+    const c = state.country;
+    if (state.searchTags.length) {
+      return {kind: 'search', title: `${c}: ${state.searchTags.map((t) => t.label).join(', ')}`,
+        parts: state.searchTags.map((t) => ({section: t.section, key: t.parent, filter: t.type === 'sub' ? t.label : null}))};
     }
-
-    function renderSpending(data) {
-        if(!data) return '';
-        let html = '';
-        const vals = Object.values(data).filter(n => typeof n === 'number');
-        const maxScale = Math.max(PUBLIC_SPENDING_MAX_SCALE, ...vals);
-        for (const [k, v] of Object.entries(data)) {
-            if (v === 'N/A' || v === null) continue;
-            const w = Math.min((v / maxScale) * 100, 100);
-            html += `<div class="bar-container">
-                        <div class="bar-header"><span>${cleanLabel(k)}</span></div>
-                        <div class="bar-wrapper">
-                            <div class="bar-fill" style="width:${w}%"></div>
-                            <span class="bar-label-val" style="left:${w}%">${v}%</span>
-                        </div>
-                     </div>`;
-        }
-        return html;
+    if (state.section === 'Affordability') {
+      return {kind: 'single', title: `${c}: ${state.topic}`, parts: [{section: 'Affordability', key: state.topic}]};
     }
-
-    function renderStock(sectionData) {
-        const getVal = (key) => {
-            const obj = sectionData[key]?.content;
-            return (!obj || !obj['Latest Value']) ? 'N/A' : formatNumber(obj['Latest Value']);
-        };
-        return `<div class="demo-row"><span class="demo-label">Annual Completions</span><span class="demo-val">${getVal('Housing Completions')}</span></div>
-        <div class="demo-row"><span class="demo-label">Total Stock</span><span class="demo-val">${getVal('Housing Stock')}</span></div>
-        <div class="demo-row"><span class="demo-label">Total Population</span><span class="demo-val">${getVal('Population')}</span></div>
-        <div class="demo-row"><span class="demo-label">Number of Households</span><span class="demo-val">${getVal('Households')}</span></div>`;
+    if (state.section === 'General Housing System') {
+      return {kind: 'general', title: `${c}: General Housing System`,
+        parts: ['Market Trends', 'Stock & Demographics', 'Public Spending', 'Short-term Regulations'].map((key) => ({section: state.section, key}))};
     }
+    const data = DB?.[c]?.Exclusion || {};
+    return {kind: 'grid', title: `${c}: Exclusion`,
+      parts: Object.keys(data).filter((k) => data[k].type !== 'hero_stat').map((key) => ({section: 'Exclusion', key}))};
+  }
 
-    function renderPolicy(data, indicatorLabel, filterTitle = null) {
-        if(!data || data.length === 0) return '<div style="color:#ccc;">No data found.</div>';
-        let html = '';
-        let items = data;
-        if (filterTitle) {
-            items = data.filter(item => item.title === filterTitle);
-            if (items.length === 0) return '<div style="color:#ccc;">No specific data for this measure.</div>';
-        }
-        items.forEach(rawItem => {
-            const item = transformItem(rawItem, indicatorLabel);
-            
-            // Extract "Type of measure" Badge
-            let typeBadge = '';
-            if (item.details["Type of measure"]) {
-                typeBadge = `<span class="policy-type-badge">${item.details["Type of measure"]}</span>`;
-                delete item.details["Type of measure"];
-            }
+  /** The indicators behind the view's parts, for notes and sources. */
+  function visibleItems(view) {
+    if (view.kind === 'general') return GENERAL_ITEMS;
+    return view.parts.map((p) => p.key);
+  }
 
-            let detailsHtml = '';
-            if (Object.keys(item.details).length > 0) {
-                detailsHtml += `<div class="panel-label" style="margin-top:16px;">Details & Specs</div><table class="details-table">`;
-                for (const [k, v] of Object.entries(item.details)) detailsHtml += `<tr><td>${cleanLabel(k)}</td><td>${formatValue(k, v)}</td></tr>`;
-                detailsHtml += `</table>`;
-            }
-            
-            // Mortgage Market: HIDE Checklist
-            const isMortgage = (indicatorLabel === "Mortgage Market");
-            
-            let contentHtml = '';
-            if (!isMortgage) {
-                contentHtml = `<div class="panel-label">Requirements & Eligibility</div>
-                               ${item.true_items.map(i => `<div class="reg-item true">${i}</div>`).join('') || '<div style="color:#ccc; font-size:13px;">None listed</div>'}`;
-            }
-            
-            html += `<div class="policy-block">
-                        <div class="policy-head"><span>${item.title}</span>${typeBadge}</div>
-                        <div class="policy-grid">
-                            <div class="policy-panel">
-                                ${contentHtml}
-                                ${detailsHtml}
-                            </div>
-                        </div>
-                     </div>`;
-        });
-        return html;
+  function viewNotes(items) {
+    const notes = [];
+    if (activePartly) notes.push(['Partly', 'Indicates that the requirement/feature only applies in some regions, specific providers, specific demographic groups, or if conditional criteria are met.']);
+    if (items.includes("Rent Regulations")) notes.push(['Rent regulations', 'Unless otherwise specified, rent increases are linked to the Consumer Price Index (CPI) or a specific national rental index.']);
+    if (items.includes("Homebuying Subsidies")) notes.push(['Homebuying subsidies', '"Max %" may refer to the percentage of the loan guaranteed rather than the direct cost coverage.']);
+    return notes;
+  }
+
+  function viewSources(items) {
+    const unique = new Set();
+    items.forEach((label) => {
+      if (SOURCES[label]) unique.add(SOURCES[label]);
+      else {
+        const meta = SEARCH_INDEX.find((i) => i.label === label);
+        if (meta && SOURCES[meta.parent]) unique.add(SOURCES[meta.parent]);
+      }
+    });
+    return unique.size ? [...unique].join(' | ') : 'Eurostat / National Sources';
+  }
+
+  // -------------------------------------------------------------
+  // RENDERERS
+  // -------------------------------------------------------------
+  const empty = (msg) => `<p class="empty">${esc(msg)}</p>`;
+  const card = (title, body, cls = '') => `<section class="card ${cls}"><div class="card-head"><h3>${esc(title)}</h3></div><div class="card-body">${body}</div></section>`;
+
+  /** House prices and rents as lines; one or both series. */
+  function renderTrend(keys, sectionData) {
+    const series = keys.map((k) => ({...TREND_SERIES[k], data: sectionData?.[k]?.content || {}}))
+      .filter((s) => Object.values(s.data).some(isNum));
+    if (!series.length) return empty('No data available.');
+    const years = [...new Set(series.flatMap((s) => Object.keys(s.data)))].sort();
+    if (years.length < 2) return empty('Not enough data points to show a trend.');
+
+    const vals = series.flatMap((s) => years.map((y) => s.data[y]).filter(isNum).map(Number));
+    // Extra room below the lowest point for its label.
+    const min = Math.floor(Math.min(...vals) / 10) * 10 - 20;
+    const max = Math.ceil(Math.max(...vals) / 10) * 10 + 10;
+    const step = [10, 20, 25, 50, 100, 250].find((s) => (max - min) / s <= 8) || 500;
+    const x = (i) => 6 + (i / (years.length - 1)) * 88;
+    const y = (v) => ((max - v) / (max - min)) * 100;
+
+    let grid = '', ticks = '';
+    for (let v = Math.ceil(min / step) * step; v <= max; v += step) {
+      grid += `<line class="grid-line" x1="0" x2="100" y1="${y(v)}" y2="${y(v)}" vector-effect="non-scaling-stroke"/>`;
+      ticks += `<span class="tick-y" style="top:${y(v)}%">${nf.format(v)}</span>`;
     }
+    const xLabels = years.map((yr, i) => `<span class="tick-x" style="left:${x(i)}%">${esc(yr)}</span>`).join('');
+    const lines = series.map((s) => {
+      let d = '';
+      years.forEach((yr, i) => { if (isNum(s.data[yr])) d += `${d ? 'L' : 'M'}${x(i)},${y(Number(s.data[yr]))}`; });
+      return `<path class="line ${s.cls}" d="${d}" vector-effect="non-scaling-stroke"/>`;
+    }).join('');
 
-    function renderHorizontalBars(data) {
-        if (!data) return '';
-        let html = ''; const max = 40; 
-        for(const [k, v] of Object.entries(data)) {
-            const w = (v / max) * 100;
-            html += `<div class="hbar-row">
-                        <div class="hbar-label">${k}</div>
-                        <div class="hbar-wrapper">
-                            <div class="hbar-fill" style="width:${w}%"></div>
-                            <span class="hbar-val" style="left:${w}%">${v}</span>
-                        </div>
-                     </div>`;
-        }
-        return html;
-    }
-
-    function renderGeneric(label, type, content, sectionTitle, filterTitle = null) {
-        if (type === 'hero_stat') return ''; 
-
-        // Reroute Mortgage Market to Policy Render (to apply checklist hiding logic)
-        // Note: The indicator name is passed as "label" here
-        if (label === "Mortgage Market" && type === 'policy') {
-             return renderPolicy(content, label, filterTitle);
-        }
-
-        if (type === 'time_series') return `<div class="card"><div class="card-header">${label} (Index 2015=100)</div><div class="card-body">${renderLineChart(content, undefined)}</div></div>`;
-        if (type === 'bar_chart') return `<div class="card"><div class="card-header">${label}</div><div class="card-body">${renderSpending(content)}</div></div>`;
-        if (type === 'policy') return renderPolicy(content, label, filterTitle); // Pass label as context
-        
-        let html = `<div class="card"><div class="card-header">${label}</div><div class="card-body">`;
-        if (type === 'horizontal_bar') html += renderHorizontalBars(content);
-        else if (type === 'key_value') for (const [k, v] of Object.entries(content)) html += `<div class="demo-row"><span class="demo-label">${cleanLabel(k)}</span><span class="demo-val">${formatNumber(v)}</span></div>`;
-        else html += `<div style="color:#666;">Data available (${type})</div>`;
-        return html + `</div></div>`;
-    }
-
-    function renderComponent(key, data, sectionTitle, filterTitle = null) {
-        if(key === "Market Trends") return `<div class="card"><div class="card-header">Market Trends (Index 2015=100)</div><div class="card-body">${renderLineChart(data['House Prices Trend']?.content, data['Rent Prices Trend']?.content)}</div></div>`;
-        if(key === "Stock & Demographics") return `<div class="card"><div class="card-header">Stock & Demographics</div><div class="card-body">${renderStock(data)}</div></div>`;
-        if(key === "Short-term Regulations") return renderPolicy(data['Short-term Regulations']?.content, "Short-term Regulations", filterTitle);
-        const item = data[key];
-        if(!item) return '';
-        return renderGeneric(key, item.type, item.content, sectionTitle, filterTitle);
-    }
-
-    function renderGlobalFootnotes(visibleItems) {
-        let html = `<div class="footnote-area">`;
-        if (state.activePartly) html += `<div class="footnote-item"><strong>*Partly:</strong> Indicates that the requirement/feature only applies in some regions, specific providers, specific demographic groups, or if conditional criteria are met.</div>`;
-        if (visibleItems.includes("Rent Regulations")) html += `<div class="footnote-item"><strong>*Rent Regulations:</strong> Unless otherwise specified, rent increases are linked to the Consumer Price Index (CPI) or a specific national rental index.</div>`;
-        if (visibleItems.includes("Homebuying Subsidies")) html += `<div class="footnote-item"><strong>*Homebuying Subsidies:</strong> "Max %" may refer to the percentage of the loan guaranteed rather than the direct cost coverage.</div>`;
-        return html + `</div>`;
-    }
-
-    function render() {
-        if(!state.country) return;
-        const container = document.getElementById('content');
-        const countryData = DB[state.country];
-        if (!countryData) { container.innerHTML = `<div class="empty-state">No Data</div>`; return; }
-
-        let html = '';
-        let visibleItems = [];
-        state.activePartly = false; 
-
-        if (state.searchTags.length > 0) {
-            container.className = '';
-            state.searchTags.forEach(tag => {
-                const secData = countryData[tag.section];
-                if(secData) {
-                    visibleItems.push(tag.parent); 
-                    html += renderComponent(tag.parent, secData, tag.section, (tag.type === 'sub') ? tag.label : null);
-                }
-            });
-            html += renderGlobalFootnotes(visibleItems);
-            container.innerHTML = html || '<div class="empty-state">No matching data found.</div>';
-            updateFooterSources(state.searchTags.map(t => t.label));
-            return;
-        }
-
-        const data = countryData[state.section];
-        if (!data) { container.innerHTML = `<div class="empty-state">No Data</div>`; return; }
-
-        if (state.section === "General Housing System") {
-            const trend = renderComponent("Market Trends", data, state.section);
-            const stock = renderComponent("Stock & Demographics", data, state.section);
-            const spending = renderSpending(data['Public Spending']?.content) ? `<div class="card"><div class="card-header">Public Spending (% GDP)</div><div class="card-body">${renderSpending(data['Public Spending']?.content)}</div></div>` : '';
-            const regContent = data['Short-term Regulations']?.content;
-            const reg = regContent ? `<div class="span-full"><div class="panel-label" style="font-size:14px; margin-bottom:10px;">SHORT-TERM & VACANCY REGULATIONS</div>${renderPolicy(regContent, "Short-term Regulations")}</div>` : '';
-            html = `<div class="ghs-grid">${trend}${stock}${spending}${reg}</div>`;
-            container.className = ''; 
-            visibleItems = ["House Prices Trend", "Rent Prices Trend", "Housing Stock", "Population", "Households", "Housing Completions", "Public Spending", "Short-term Regulations"];
-        } 
-        else if (state.section === "Exclusion") {
-            container.className = 'exclusion-grid';
-            Object.entries(data).forEach(([k,v]) => { 
-                const tileHtml = renderGeneric(k, v.type, v.content, state.section);
-                if(tileHtml) { html += tileHtml; visibleItems.push(k); }
-            });
-        }
-        else {
-            const key = state.subIndicator || Object.keys(data)[0];
-            container.className = '';
-            html = renderComponent(key, data, state.section, null);
-            visibleItems.push(key);
-        }
-        html += renderGlobalFootnotes(visibleItems);
-        container.innerHTML = html;
-        updateFooterSources(visibleItems);
-    }
-
-    // -------------------------------------------------------------
-    // INIT
-    // -------------------------------------------------------------
-    function init() {
-        const tabs = document.getElementById('tabContainer');
-        ["Affordability", "General Housing System", "Exclusion"].forEach(s => {
-            const btn = document.createElement('div');
-            btn.className = `tab ${s === state.section ? 'active' : ''}`;
-            btn.textContent = s;
-            btn.onclick = () => {
-                state.section = s; state.subIndicator = null; state.searchTags = [];
-                updateSearchTagsUI(); document.getElementById('searchBox').value = '';
-                updateTabs(); render();
-            };
-            tabs.appendChild(btn);
-        });
-
-        const optionsContainer = document.getElementById('country-options');
-        const triggerSpan = document.getElementById('selected-val');
-        const wrapper = document.querySelector('.custom-select');
-        const trigger = document.querySelector('.custom-select__trigger');
-
-        COUNTRIES.forEach(c => {
-            const iso = FLAG_MAP[c] || 'eu';
-            const div = document.createElement('div');
-            div.className = 'custom-option';
-            div.innerHTML = `<span class="fi fi-${iso} flag-icon"></span> ${c}`;
-            div.onclick = () => {
-                state.country = c; triggerSpan.innerHTML = div.innerHTML;
-                wrapper.classList.remove('open'); state.searchTags = [];
-                updateSearchTagsUI(); filterSearchOptions(c); render();
-            };
-            optionsContainer.appendChild(div);
-        });
-
-        trigger.onclick = () => wrapper.classList.toggle('open');
-        window.onclick = (e) => { if (!wrapper.contains(e.target) && !trigger.contains(e.target)) wrapper.classList.remove('open'); };
-        if (COUNTRIES.length > 0 && optionsContainer.firstChild) optionsContainer.firstChild.click();
-
-        document.getElementById('searchBox').onchange = (e) => handleSearch(e.target.value);
-
-        const subSel = document.getElementById('affordabilitySelect');
-        const affInds = SEARCH_INDEX.filter(i => i.section === "Affordability" && i.type === "parent").map(i => i.label);
-        affInds.forEach(label => { const opt = document.createElement('option'); opt.value = label; opt.textContent = label; subSel.appendChild(opt); });
-        subSel.onchange = (e) => { state.subIndicator = e.target.value; render(); };
-        if(affInds.length > 0) state.subIndicator = affInds[0];
-        
-        updateTabs();
-    }
-
-    function filterSearchOptions(country) {
-        const dl = document.getElementById('searchList'); dl.innerHTML = ''; 
-        const countryData = DB[country]; if(!countryData) return;
-        const validOptions = new Set();
-        SEARCH_INDEX.forEach(item => {
-            if (countryData[item.section]) {
-                const sectionData = countryData[item.section];
-                if (item.type === 'sub') {
-                      const parentData = sectionData[item.parent];
-                      if(parentData && parentData.content) {
-                          if(parentData.content.some(x => x.title === item.label)) validOptions.add(item.label);
-                      }
-                } else { if (sectionData[item.parent]) validOptions.add(item.label); }
-            }
-        });
-        [...validOptions].sort().forEach(l => { const opt = document.createElement('option'); opt.value = l; dl.appendChild(opt); });
-    }
-
-    function updateTabs() {
-        document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.textContent === state.section));
-        document.getElementById('subControls').style.display = (state.section === "Affordability" && state.searchTags.length === 0) ? 'block' : 'none';
-    }
-
-    function handleSearch(term) {
-        if(!term) return;
-        const match = SEARCH_INDEX.find(i => i.label.toLowerCase() === term.toLowerCase());
-        if (match) {
-            if(!state.searchTags.some(t => t.label === match.label)) {
-                state.searchTags.push(match); updateSearchTagsUI(); updateTabs(); render();
-            }
-            document.getElementById('searchBox').value = ''; 
-        }
-    }
-
-    function removeTag(label) {
-        state.searchTags = state.searchTags.filter(t => t.label !== label);
-        updateSearchTagsUI(); updateTabs(); render();
-    }
-
-    function updateSearchTagsUI() {
-        const container = document.getElementById('searchTags'); container.innerHTML = '';
-        state.searchTags.forEach(tag => {
-            const el = document.createElement('div'); el.className = 'tag';
-            el.innerHTML = `${tag.label} <span class="tag-remove" onclick="removeTag('${tag.label}')">&times;</span>`;
-            container.appendChild(el);
-        });
-    }
-
-    function downloadImage() {
-        html2canvas(document.getElementById('dashboard-container'), { useCORS: true, ignoreElements: (e) => e.getAttribute('data-html2canvas-ignore') === 'true' })
-        .then(canvas => { const link = document.createElement('a'); link.download = `housing_dashboard_${state.country}.png`; link.href = canvas.toDataURL(); link.click(); });
-    }
-
-    function downloadData() {
-        const jsonStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(DB[state.country], null, 2));
-        const link = document.createElement('a'); link.setAttribute("href", jsonStr); link.setAttribute("download", `housing_data_${state.country}.json`);
-        document.body.appendChild(link); link.click(); link.remove();
-    }
-
-    function updateFooterSources(visibleItems) {
-        const container = document.getElementById('footer-sources');
-        const uniqueSources = new Set();
-        visibleItems.forEach(label => {
-            if (SOURCES[label]) uniqueSources.add(SOURCES[label]);
-            else {
-                const meta = SEARCH_INDEX.find(i => i.label === label);
-                if (meta && SOURCES[meta.parent]) uniqueSources.add(SOURCES[meta.parent]);
-            }
-        });
-        container.innerHTML = `<span class="source-label">Source:</span> ${uniqueSources.size === 0 ? 'Eurostat / National Sources' : Array.from(uniqueSources).join(' | ')}`;
-    }
-
-    window.showTooltip = function(e, year, price, rent) {
-        const tt = document.getElementById('chartTooltip');
-        tt.style.opacity = 1; tt.style.left = e.offsetX + 'px'; tt.style.top = e.offsetY + 'px';
-        tt.innerHTML = `<b>${year}</b><br/>${price !== 'N/A' ? `House Prices: ${price}<br/>` : ''}${rent !== 'N/A' ? `Rents: ${rent}` : ''}`;
-    };
-    window.hideTooltip = function() { document.getElementById('chartTooltip').style.opacity = 0; };
-    
-    // EXPORT EVENT LISTENERS (WEBHOOKS)
-    window.addEventListener("message", (event) => {
-        if (event.data === "download-png") downloadImage();
-        if (event.data === "download-csv") downloadData();
+    // Direct labels: per year, the higher value above its point and the lower one below.
+    let marks = '';
+    years.forEach((yr, i) => {
+      const here = series.filter((s) => isNum(s.data[yr])).map((s) => ({s, v: Number(s.data[yr])})).sort((a, b) => b.v - a.v);
+      here.forEach(({s, v}, rank) => {
+        const pos = `left:${x(i)}%;top:${y(v)}%`;
+        marks += `<span class="dot ${s.cls}" style="${pos}"></span><span class="val${rank > 0 ? ' below' : ''}" style="${pos}">${nf1.format(v)}</span>`;
+      });
     });
 
-    // START
-    loadData();
+    const summary = years.map((yr) => `${yr}: ` + series.map((s) => `${s.name} ${isNum(s.data[yr]) ? nf1.format(Number(s.data[yr])) : 'no data'}`).join(', ')).join('; ');
+    const legend = `<ul class="legend" aria-hidden="true">${series.map((s) => `<li class="${s.cls}"><span class="key"></span>${esc(s.name)}</li>`).join('')}</ul>`;
+    return `${legend}<div class="trend" role="img" aria-label="${esc(`${series.map((s) => s.name).join(' and ')}, ${INDEX_UNIT}. ${summary}.`)}">
+      <div class="plot">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${grid}<line class="axis-line" x1="0" x2="100" y1="100" y2="100" vector-effect="non-scaling-stroke"/>${lines}</svg>
+        ${ticks}${xLabels}${marks}
+      </div>
+    </div>`;
+  }
+
+  function renderBars(data, scaleMax, unit) {
+    const entries = Object.entries(data || {}).filter(([, v]) => isNum(v));
+    if (!entries.length) return '';
+    const max = Math.max(scaleMax, ...entries.map(([, v]) => Number(v)));
+    return `<ul class="bars">${entries.map(([k, v]) => {
+      const w = Math.min((Number(v) / max) * 100, 100);
+      return `<li><span class="bar-name">${esc(cleanLabel(k))}</span><span class="bar-line"><span class="bar-fill" style="--w:${w.toFixed(2)}"></span><span class="bar-val">${nf.format(Number(v))}${unit}</span></span></li>`;
+    }).join('')}</ul>`;
+  }
+
+  const statRows = (rows) => `<dl class="stats">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+  const STOCK_ROWS = [['Annual Completions', 'Housing Completions'], ['Total Stock', 'Housing Stock'], ['Total Population', 'Population'], ['Number of Households', 'Households']];
+
+  function renderStock(sectionData) {
+    return statRows(STOCK_ROWS.map(([label, key]) => [label, formatNumber(sectionData[key]?.content?.['Latest Value'])]));
+  }
+
+  function renderPolicy(items, indicatorLabel, filterTitle = null) {
+    if (!items || items.length === 0) return empty('No data found.');
+    const list = filterTitle ? items.filter((item) => item.title === filterTitle) : items;
+    if (list.length === 0) return empty('No specific data for this measure.');
+    // Mortgage Market lists figures only, without the eligibility checklist.
+    const showReqs = indicatorLabel !== 'Mortgage Market';
+
+    return `<div class="policy-list">${list.map((raw) => {
+      const item = transformItem(raw, indicatorLabel);
+      const badge = item.measureType ? `<span class="badge">${esc(item.measureType)}</span>` : '';
+      let body = '';
+      if (showReqs) {
+        body += `<h4 class="panel-label">Requirements &amp; eligibility</h4>` + (item.true_items.length
+          ? `<ul class="reqs">${item.true_items.map((i) => `<li>${ICON_CHECK}<span>${esc(i)}</span></li>`).join('')}</ul>`
+          : empty('None listed'));
+      }
+      const details = Object.entries(item.details);
+      if (details.length) {
+        body += `<h4 class="panel-label">Details &amp; specs</h4><table class="details"><caption class="visually-hidden">Details: ${esc(item.title)}</caption><tbody>`
+          + details.map(([k, v]) => `<tr><th scope="row">${esc(cleanLabel(k))}</th><td>${esc(parseValue(k, v).text)}</td></tr>`).join('')
+          + `</tbody></table>`;
+      }
+      return `<article class="card"><div class="card-head"><h3>${esc(item.title)}</h3>${badge}</div><div class="card-body">${body || empty('No details listed.')}</div></article>`;
+    }).join('')}</div>`;
+  }
+
+  function renderGeneric(label, type, content, filterTitle = null) {
+    if (type === 'hero_stat') return '';
+    if (type === 'policy') return renderPolicy(content, label, filterTitle);
+    if (type === 'time_series') return card(`${label} (index 2015 = 100)`, renderTrend([label], {[label]: {content}}));
+    if (type === 'bar_chart') {
+      const bars = renderBars(content, PUBLIC_SPENDING_MAX_SCALE, '%');
+      return bars ? card(`${label} (% of GDP)`, bars) : '';
+    }
+    if (type === 'horizontal_bar') return card(`${label} (years)`, renderBars(content, LEAVING_HOME_MAX_SCALE, '') || empty('No data available.'));
+    if (type === 'key_value') return card(label, statRows(Object.entries(content || {}).map(([k, v]) => [cleanLabel(k), isNum(v) ? formatNumber(v) : (v ?? 'N/A')])));
+    if (type === 'stat') return card(label, statRows([['Latest value', formatNumber(content?.['Latest Value'])]]));
+    return card(label, empty(`Data available (${type})`));
+  }
+
+  function renderComponent(key, data, filterTitle = null) {
+    if (key === 'Market Trends') return card('Market Trends (index 2015 = 100)', renderTrend(['House Prices Trend', 'Rent Prices Trend'], data));
+    if (key === 'Stock & Demographics') return card('Stock & Demographics', renderStock(data));
+    const item = data[key];
+    if (!item) return '';
+    return renderGeneric(key, item.type, item.content, filterTitle);
+  }
+
+  function render() {
+    updateControls();
+    const view = currentView();
+    const content = $('content');
+    const countryData = DB[state.country];
+    activePartly = false;
+    $('view-title').textContent = view.title;
+
+    let html = '';
+    if (countryData) {
+      if (view.kind === 'general') {
+        const data = countryData[state.section] || {};
+        const regs = data['Short-term Regulations']?.content;
+        html = `<div class="grid">${renderComponent('Market Trends', data)}${renderComponent('Stock & Demographics', data)}${renderComponent('Public Spending', data)}`
+          + (regs ? `<section class="span-full"><h3 class="part-title">Short-term &amp; vacancy regulations</h3>${renderPolicy(regs, 'Short-term Regulations')}</section>` : '')
+          + `</div>`;
+      } else if (view.kind === 'grid') {
+        const data = countryData[state.section] || {};
+        const tiles = view.parts.map((p) => renderComponent(p.key, data)).join('');
+        html = tiles ? `<div class="grid">${tiles}</div>` : '';
+      } else if (view.kind === 'single') {
+        html = renderComponent(state.topic, countryData[state.section] || {});
+      } else {
+        html = `<div class="stack">${view.parts.map((p) => {
+          const block = renderComponent(p.key, countryData[p.section] || {}, p.filter);
+          if (!block) return '';
+          return countryData[p.section]?.[p.key]?.type === 'policy' ? `<section><h3 class="part-title">${esc(p.key)}</h3>${block}</section>` : block;
+        }).join('')}</div>`;
+        if (!html.replace(/<\/?div[^>]*>/g, '')) html = '';
+      }
+    }
+    content.innerHTML = html;
+    $('status').textContent = html ? '' : (countryData ? 'No matching data for this selection. Choose another indicator or country.' : `No data for ${state.country}.`);
+
+    const items = visibleItems(view);
+    const notes = html ? viewNotes(items) : [];
+    $('notes').innerHTML = notes.map(([k, v]) => `<li><strong>${esc(k)}:</strong> ${esc(v)}</li>`).join('')
+      + (html ? `<li data-export-ignore><strong>Sources:</strong> ${esc(viewSources(items))}</li>` : '');
+    $('notes').hidden = !html;
+    reportState(viewParams());
+  }
+
+  // -------------------------------------------------------------
+  // CONTROLS
+  // -------------------------------------------------------------
+  function init() {
+    // Tabs
+    const tabs = $('tabs');
+    SECTIONS.forEach((s) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ef-tab';
+      b.setAttribute('role', 'tab');
+      b.id = `tab-${SECTION_IDS[s]}`;
+      b.setAttribute('aria-controls', 'panel');
+      b.dataset.section = s;
+      b.textContent = s;
+      b.addEventListener('click', () => setSection(s));
+      tabs.appendChild(b);
+    });
+    tabs.addEventListener('keydown', (e) => {
+      const all = [...tabs.children];
+      const i = all.indexOf(document.activeElement);
+      if (i < 0) return;
+      let next = null;
+      if (e.key === 'ArrowRight') next = (i + 1) % all.length;
+      else if (e.key === 'ArrowLeft') next = (i - 1 + all.length) % all.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = all.length - 1;
+      if (next === null) return;
+      e.preventDefault();
+      all[next].focus();
+      setSection(all[next].dataset.section);
+    });
+
+    // Topic chips
+    $('topics').replaceChildren(...TOPICS.map((t) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ef-chip';
+      b.textContent = t;
+      b.dataset.topic = t;
+      b.addEventListener('click', () => { state.topic = t; render(); });
+      return b;
+    }));
+
+    // Country picker
+    const opts = $('country-list').querySelector('.opts');
+    opts.innerHTML = COUNTRIES.map((c) => `<label><input type="radio" name="country" value="${esc(c)}">${flagImg(c)}<span>${esc(c)}</span></label>`).join('');
+    opts.addEventListener('change', (e) => { if (e.target.name === 'country') setCountry(e.target.value); });
+    // A pointer pick closes the list; arrow keys move through it and Enter or Escape closes it.
+    opts.addEventListener('click', (e) => { if (e.detail > 0 && e.target.closest('label')) setTimeout(() => closePicker(true)); });
+    opts.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); closePicker(true); } });
+    $('country-toggle').addEventListener('click', () => ($('country-list').hidden ? openPicker() : closePicker()));
+    $('country-field').addEventListener('focusout', (e) => {
+      if (e.relatedTarget && !$('country-field').contains(e.relatedTarget)) closePicker();
+    });
+    document.addEventListener('click', (e) => { if (!e.target.closest('#country-field')) closePicker(); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !$('country-list').hidden) closePicker(true);
+    });
+
+    // Indicator search
+    const input = $('search');
+    const tryAdd = () => {
+      const term = input.value.trim().toLowerCase();
+      const match = term && SEARCH_INDEX.find((i) => i.label.toLowerCase() === term);
+      if (!match) return false;
+      if (!state.searchTags.some((t) => t.label === match.label)) state.searchTags.push(match);
+      input.value = '';
+      render();
+      return true;
+    };
+    input.addEventListener('input', tryAdd);
+    input.addEventListener('change', tryAdd);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); tryAdd(); } });
+    $('tags').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-label]');
+      if (!b) return;
+      state.searchTags = state.searchTags.filter((t) => t.label !== b.dataset.label);
+      render();
+      input.focus();
+    });
+  }
+
+  function setSection(s) {
+    state.section = s;
+    state.searchTags = [];
+    $('search').value = '';
+    render();
+  }
+
+  function setCountry(c) {
+    if (c === state.country) return;
+    state.country = c;
+    render();
+  }
+
+  function openPicker() {
+    const list = $('country-list');
+    list.hidden = false;
+    $('country-toggle').setAttribute('aria-expanded', 'true');
+    list.style.left = '0px';
+    const over = list.getBoundingClientRect().right - (document.documentElement.clientWidth - 8);
+    if (over > 0) list.style.left = `${-over}px`;
+    list.querySelector('input:checked')?.focus();
+  }
+
+  function closePicker(returnFocus) {
+    const list = $('country-list');
+    if (list.hidden) return;
+    list.hidden = true;
+    $('country-toggle').setAttribute('aria-expanded', 'false');
+    if (returnFocus) $('country-toggle').focus();
+  }
+
+  function updateControls() {
+    const searching = state.searchTags.length > 0;
+    [...$('tabs').children].forEach((t) => {
+      const on = t.dataset.section === state.section;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+    });
+    $('panel').setAttribute('aria-labelledby', `tab-${SECTION_IDS[state.section]}`);
+    $('topic-field').hidden = searching || state.section !== 'Affordability';
+    $('topics').querySelectorAll('.ef-chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.topic === state.topic)));
+
+    $('country-value').innerHTML = `${flagImg(state.country)}<span>${esc(state.country)}</span>`;
+    $('country-list').querySelectorAll('input').forEach((r) => { r.checked = r.value === state.country; });
+
+    $('tags').innerHTML = state.searchTags.map((t) =>
+      `<button type="button" class="ef-chip is-active tag" data-label="${esc(t.label)}" aria-label="Remove ${esc(t.label)}">${esc(t.label)}${ICON_CLOSE}</button>`).join('');
+    updateSearchOptions();
+  }
+
+  /** Offer only the indicators the selected country has data for. */
+  function updateSearchOptions() {
+    const countryData = DB[state.country] || {};
+    const valid = new Set();
+    SEARCH_INDEX.forEach((item) => {
+      const sectionData = countryData[item.section];
+      if (!sectionData) return;
+      if (item.type === 'sub') {
+        if (sectionData[item.parent]?.content?.some?.((x) => x.title === item.label)) valid.add(item.label);
+      } else if (sectionData[item.parent]) valid.add(item.label);
+    });
+    state.searchTags.forEach((t) => valid.delete(t.label));
+    $('search-list').innerHTML = [...valid].sort().map((l) => `<option value="${esc(l)}"></option>`).join('');
+  }
+
+  // -------------------------------------------------------------
+  // EXPORTS
+  // -------------------------------------------------------------
+  function fileStem() {
+    const view = currentView();
+    const what = view.kind === 'search' ? 'selection' : view.kind === 'single' ? state.topic : state.section;
+    return `housing-policies-${slug(state.country)}-${slug(what)}`;
+  }
+
+  let html2canvasLoad = null;
+  function loadHtml2canvas() {
+    html2canvasLoad = html2canvasLoad || new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+      s.onload = () => resolve(window.html2canvas);
+      s.onerror = () => { html2canvasLoad = null; reject(new Error('Could not load the image exporter')); };
+      document.head.appendChild(s);
+    });
+    return html2canvasLoad;
+  }
+
+  /** The view as shown (title, content, notes), in the light theme, about 900px wide at 2x. */
+  async function buildPNG() {
+    if (!$('content').innerHTML) return null;
+    const html2canvas = await loadHtml2canvas();
+    await document.fonts.ready;
+    const probe = document.createElement('div');
+    probe.dataset.theme = 'light';
+    probe.hidden = true;
+    document.body.append(probe);
+    const background = getComputedStyle(probe).getPropertyValue('--background').trim();
+    probe.remove();
+
+    const WIDTH = 900;
+    const canvas = await html2canvas($('export-area'), {
+      backgroundColor: background || null,
+      scale: 2,
+      logging: false,
+      windowWidth: WIDTH + 12,
+      onclone(doc) {
+        doc.documentElement.dataset.theme = 'light';
+        delete doc.documentElement.dataset.embedded;
+        const area = doc.getElementById('export-area');
+        area.style.width = `${WIDTH}px`;
+        area.style.padding = '12px';
+        area.querySelectorAll('[data-export-ignore]').forEach((el) => el.remove());
+        // html2canvas copies the on-screen styles (size, theme colours) inline onto SVGs: drop them so
+        // the export layout and light theme apply. An SVG drawn as an image can't see the page's CSS,
+        // so then write the resolved colours into it.
+        const view = doc.defaultView;
+        const svgs = area.querySelectorAll('svg, svg *');
+        svgs.forEach((el) => el.removeAttribute('style'));
+        svgs.forEach((el) => {
+          const cs = view.getComputedStyle(el);
+          ['fill', 'stroke', 'stroke-width', 'stroke-dasharray'].forEach((p) => el.setAttribute(p, cs.getPropertyValue(p)));
+        });
+      },
+    });
+    const blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not create the image'))), 'image/png'));
+    return {blob, filename: `${fileStem()}.png`, mimeType: 'image/png'};
+  }
+
+  /** The data behind the current view, one value per row. */
+  function buildCSV() {
+    const view = currentView();
+    const countryData = DB?.[state.country];
+    if (!countryData || !$('content').innerHTML) return null;
+    const rows = [];
+    const add = (section, indicator, measure, type, item, value, unit) => rows.push([state.country, section, indicator, measure, type, item, value, unit]);
+
+    const addPolicies = (section, key, list, filter) => {
+      (list || []).filter((p) => !filter || p.title === filter).forEach((raw) => {
+        const item = transformItem(raw, key);
+        if (key !== 'Mortgage Market') {
+          const req = (label, yes) => {
+            const m = label.match(/^(.*?)\s*\(Partly\)$/);
+            add(section, key, item.title, item.measureType, `Requirement: ${m ? m[1] : label}`, m ? 'Partly' : (yes ? 'Yes' : 'No'), '');
+          };
+          item.true_items.forEach((l) => req(l, true));
+          item.false_items.forEach((l) => req(l, false));
+        }
+        Object.entries(item.details).forEach(([k, v]) => {
+          const p = parseValue(k, v);
+          add(section, key, item.title, item.measureType, cleanLabel(k), p.value, p.unit);
+        });
+      });
+    };
+
+    const addItem = (section, key, filter) => {
+      const entry = countryData[section]?.[key];
+      if (!entry) return;
+      const c = entry.content;
+      if (entry.type === 'policy') addPolicies(section, key, c, filter);
+      else if (entry.type === 'time_series') Object.entries(c || {}).forEach(([yr, v]) => add(section, key, '', '', yr, isNum(v) ? Number(v) : '', INDEX_UNIT));
+      else if (entry.type === 'stat') add(section, key, '', '', 'Latest value', isNum(c?.['Latest Value']) ? Number(c['Latest Value']) : '', '');
+      else if (entry.type === 'bar_chart') Object.entries(c || {}).forEach(([k, v]) => add(section, key, '', '', cleanLabel(k), isNum(v) ? Number(v) : '', '% of GDP'));
+      else if (entry.type === 'horizontal_bar') Object.entries(c || {}).forEach(([k, v]) => add(section, key, '', '', k, isNum(v) ? Number(v) : '', 'years'));
+      else if (entry.type === 'key_value') Object.entries(c || {}).forEach(([k, v]) => add(section, key, '', '', cleanLabel(k), isNum(v) ? Number(v) : (v === 'N/A' || v == null ? '' : v), ''));
+    };
+
+    // transformItem flags "Partly" for the measures exported, so the notes match the rows.
+    activePartly = false;
+    if (view.kind === 'general') GENERAL_ITEMS.forEach((k) => addItem(state.section, k));
+    else view.parts.forEach((p) => addItem(p.section, p.key, p.filter));
+    if (!rows.length) return null;
+
+    const items = visibleItems(view);
+    const q = (v) => {
+      const s = v == null ? '' : String(v);
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const line = (cells) => cells.map(q).join(',');
+    const lines = [
+      line(['Dataset', DATASET_TITLE]),
+      line(['View', view.title]),
+      line(['Country', state.country]),
+      line(['Source', viewSources(items)]),
+      ...viewNotes(items).map(([k, v]) => line(['Note', `${k}: ${v}`])),
+      line(['Note', 'An empty value means the source has no data for that item.']),
+      line(['Exported', new Date().toISOString().slice(0, 10)]),
+      '',
+      line(['Country', 'Area', 'Indicator', 'Measure', 'Type of measure', 'Item', 'Value', 'Unit']),
+      ...rows.map(line),
+    ];
+    const blob = new Blob(['﻿' + lines.join('\r\n') + '\r\n'], {type: 'text/csv;charset=utf-8'});
+    return {blob, filename: `${fileStem()}.csv`, mimeType: 'text/csv'};
+  }
+</script>
+
+<script>
+  /* ---------- Embed script: talks to the Eurofound site (embed v2) ---------- */
+  const EF_SOURCE = 'ef-embed';
+  // One view at a time: the card's buttons only. png also gives the card its PDF button.
+  const EXPORTS = ['png', 'csv'];
+  const isEmbedded = window.parent !== window;
+  let ready = false;
+  let themeFromHost = false;
+  let lastHeight = 0;
+  let nextDownload = 0;
+  let downloadLabels = null; // the card's labels, from the site's hello
+  let lastState = null; // the view, for the site's URL
+  const downloads = new Map(); // request → the button waiting for the site
+
+  /** Everything is styled with tokens in CSS, so a theme change needs no re-render. */
+  function redraw() {}
+
+  /** Resolve to { blob, filename, mimeType } for the current view, or null if there is none. */
+  async function buildExport(format) {
+    if (format === 'png') return buildPNG();
+    if (format === 'csv') return buildCSV();
+    return null;
+  }
+
+  /** Call once data has loaded and the first view is drawn. */
+  function markReady() {
+    ready = true;
+    announce();
+    postHeight(true);
+  }
+
+  function toHost(message) {
+    if (isEmbedded) window.parent.postMessage({ source: EF_SOURCE, ...message }, '*');
+  }
+
+  /** The whole view as { name: 'value' } strings, on start and on every change. */
+  function reportState(params) {
+    lastState = params;
+    toHost({ type: 'state', params });
+  }
+
+  function announce() {
+    toHost({ type: 'ready', exports: EXPORTS, languages: EF_LANGUAGES });
+    // The site forgets the view on every load, so report it again.
+    if (lastState) toHost({ type: 'state', params: lastState });
+  }
+
+  // Measure <body>: documentElement.scrollHeight never drops below the iframe's height, so it can't shrink.
+  function postHeight(force) {
+    const height = Math.ceil(document.body.getBoundingClientRect().height);
+    if (force || height !== lastHeight) toHost({ type: 'resize', height: (lastHeight = height) });
+  }
+
+  function setTheme(theme) {
+    if (theme !== 'light' && theme !== 'dark') return;
+    if (document.documentElement.dataset.theme === theme) return;
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="color-scheme"]').content = theme;
+    redraw();
+  }
+
+  new ResizeObserver(() => requestAnimationFrame(() => postHeight())).observe(document.body);
+
+  // Per-chart download buttons: the site labels them, then builds, brands and saves the file.
+  function labelDownloads() {
+    if (!downloadLabels) return;
+    for (const button of document.querySelectorAll('[data-ef-download]')) {
+      const busy = button.getAttribute('aria-busy') === 'true';
+      const label = busy ? downloadLabels.busy : downloadLabels[button.dataset.efDownload];
+      if (!label) continue;
+      if (button.textContent !== label) button.textContent = label;
+      const name = button.dataset.efChart ? `${label}: ${button.dataset.efChart}` : label;
+      if (button.getAttribute('aria-label') !== name) button.setAttribute('aria-label', name);
+    }
+  }
+
+  new MutationObserver(labelDownloads).observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['data-ef-chart', 'data-ef-download', 'aria-busy'],
+  });
+
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest?.('[data-ef-download]');
+    if (!button || button.getAttribute('aria-disabled') === 'true') return;
+    const request = `download-${++nextDownload}`;
+    downloads.set(request, button);
+    button.setAttribute('aria-disabled', 'true');
+    button.setAttribute('aria-busy', 'true');
+    const { efDownload: format, efVisual: visual } = button.dataset;
+    toHost({ type: 'download', format, visual, request });
+  });
+
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+    const fromUrl = new URLSearchParams(location.search).has('theme');
+    if (!fromUrl && !themeFromHost) setTheme(e.matches ? 'dark' : 'light');
+  });
+
+  window.addEventListener('message', async (event) => {
+    const data = event.data;
+    if (event.source !== window.parent || !data || typeof data !== 'object') return;
+
+    if (data.type === 'set-theme') {
+      themeFromHost = true;
+      setTheme(data.theme);
+    } else if (data.type === 'hello') {
+      // The site sizes the frame to the content from now on, so theme.css hides the page's scrollbar.
+      document.documentElement.setAttribute('data-ef-site', '');
+      // Per-chart download buttons show only when the site can build their files.
+      const siteDownloads = Array.isArray(data.features) && data.features.includes('download');
+      downloadLabels = siteDownloads ? data.downloadLabels : null;
+      labelDownloads();
+      document.documentElement.toggleAttribute('data-ef-site-downloads', siteDownloads);
+      // The site forgets the height on every load, so report it even while data is loading.
+      if (ready) announce();
+      postHeight(true);
+    } else if (data.type === 'download-done') {
+      const button = downloads.get(data.request);
+      downloads.delete(data.request);
+      button?.removeAttribute('aria-disabled');
+      button?.removeAttribute('aria-busy');
+    } else if (data.type === 'export') {
+      const reply = (message) =>
+        event.source.postMessage(
+          { source: EF_SOURCE, id: data.id, format: data.format, ...message },
+          event.origin === 'null' ? '*' : event.origin,
+        );
+      try {
+        if (!ready) throw new Error('Data is still loading');
+        if (!data.visual && !EXPORTS.includes(data.format)) {
+          throw new Error(`No ${data.format} export`);
+        }
+        const file = await buildExport(data.format, data.visual);
+        if (!file) throw new Error('Nothing to export in the current view');
+        reply({ type: 'export-result', ...file });
+      } catch (error) {
+        reply({ type: 'export-error', message: error.message });
+      }
+    }
+  });
+
+  // START
+  loadData();
 </script>
 </body>
 </html>
