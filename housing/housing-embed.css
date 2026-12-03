@@ -112,7 +112,7 @@
 .tt-track { display: block; height: 16px; width: 100%; border-radius: 0; overflow: visible; background: var(--map-no-data); }
 .tt-scale { display: block; position: relative; height: 100%; width: calc(100% - 64px); }
 .tt-fill { box-sizing: border-box; border: 1px solid; border-radius: 0; }
-.tt-num { position: absolute; top: 0; height: 100%; display: flex; align-items: center; padding-left: 7px; font-size: 14px; line-height: 1; color: var(--tooltip-number); text-align: left; }
+.tt-num { position: absolute; top: 0; height: 100%; display: flex; align-items: center; padding-left: 7px; font-size: 14px; line-height: 1; color: var(--foreground); text-align: left; }
 .tt-missing { font-size: 14px; color: var(--muted-foreground); }
 .map-range-legend { position: absolute; inset: 0; pointer-events: none; }
 .map-range-button { position: absolute; pointer-events: auto; border: 2px solid transparent; background: transparent; padding: 0; cursor: pointer; }

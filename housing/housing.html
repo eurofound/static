@@ -1,15 +1,17 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-palette="dashboard">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
   <title>Housing indicators by country, region and population group</title>
   <script>
     // The languages this embed is translated into, English first. The embed script announces them.
     var EF_LANGUAGES = ['en'];
 
-    // Before first paint: the theme (?theme= from the site, else the OS), the language (?lang= if
-    // the embed has it, else English), and whether we're framed.
+    // Before first paint: the theme (?theme= from the site, else the OS) and the canvas colour
+    // that goes with it, the language (?lang= if the embed has it, else English), and whether
+    // we're framed.
     (function () {
       var root = document.documentElement;
       var params = new URLSearchParams(location.search);
@@ -18,13 +20,14 @@
         t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       }
       root.dataset.theme = t;
+      document.querySelector('meta[name="color-scheme"]').content = t;
       var lang = params.get('lang');
       root.lang = EF_LANGUAGES.indexOf(lang) >= 0 ? lang : 'en';
       if (window.parent !== window) root.dataset.embedded = '';
     })();
   </script>
   <link rel="preconnect" href="https://fonts.bunny.net" crossorigin />
-  <link rel="stylesheet" href="https://www.eurofound.europa.eu/api/embed/v1/theme.css" />
+  <link rel="stylesheet" href="https://www.eurofound.europa.eu/api/embed/v2/theme.css" />
 
   <script src="https://cdn.jsdelivr.net/npm/highcharts@12.1.2/highcharts.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/highcharts@12.1.2/highcharts-more.js"></script>
@@ -34,8 +37,7 @@
   <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
 
-  <link rel="stylesheet" href="erm-palette.css?v=20261124o" />
-  <link rel="stylesheet" href="housing-embed.css?v=20261124o" />
+  <link rel="stylesheet" href="housing-embed.css?v=20261203" />
 </head>
 <body class="ef-embed">
 
@@ -163,7 +165,7 @@
 
 
 
-<script src="housing-interactions.js?v=20261124o"></script>
-<script src="housing-embed.js?v=20261124o"></script>
+<script src="housing-interactions.js?v=20261203"></script>
+<script src="housing-embed.js?v=20261203"></script>
 </body>
 </html>

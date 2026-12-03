@@ -133,11 +133,12 @@ function decorateView(view, tokens, width = els.viz.clientWidth || 1100) {
           const point = typeof item === 'number' ? {y:item} : item || {y:null};
           const indicator = state.tab === 'country' ? o.xAxis.categories[index] : state.indicator;
           const label = fmtShort(point.y, indicator);
-          const fits = Number.isFinite(point.y) && point.y / bounds.max * available >= label.length * 8 + 17;
+          const onFill = labelOnFill(series.color, tokens);
+          const fits = !!onFill && Number.isFinite(point.y) && point.y / bounds.max * available >= label.length * 8 + 17;
           return {...point, x:index, id: `${series.id}:${point.id || `point:${o.xAxis.categories[index]}`}`, color:series.color,
             custom:{indicator}, dataLabels:{inside:fits, align:fits ? 'right' : 'left', x:fits ? -6 : 5,
               verticalAlign:'middle', y:2,
-              style:{color:fits ? tokens.onData : tokens.text, textOutline:'none', fontSize:'15px', fontWeight:'600'},
+              style:{color:fits ? onFill : tokens.text, textOutline:'none', fontSize:'15px', fontWeight:'600'},
               formatter(){return Number.isFinite(this.y) ? fmtShort(this.y, indicator) : '';}}};
         });
       });
@@ -438,6 +439,7 @@ function renderView(opts={}) {
   [...els.viz.children].forEach(node=>{if(!activeCharts.some(c=>c.renderTo===node))node.remove();});
   if(view.pending)ensureMaps().then(()=>{if(state.tab==='map')renderView();});
   housingLastWidth=els.viz.clientWidth;
+  reportView();
   postHeight(true);
 }
 
@@ -449,8 +451,8 @@ function paintPinnedCard(ctx,pin,width,height,tokens) {
   const cardH=pad*2+(title.length+subtitle.length)*18+10+items.reduce((sum,item)=>sum+item.lines.length*17+27,0);
   const scale=Math.min(1,(height-80)/cardH);
   ctx.save();ctx.translate(Math.max(8,Math.min(width-cardW*scale-8,pin.left*width)),Math.max(64,Math.min(height-cardH*scale-8,pin.top*height)));ctx.scale(scale,scale);
-  ctx.fillStyle=tokens.background;ctx.strokeStyle=tokens.border;ctx.lineWidth=1;ctx.shadowColor='rgba(0,0,0,.15)';ctx.shadowBlur=8;ctx.shadowOffsetY=3;
-  ctx.beginPath();ctx.roundRect(0,0,cardW,cardH,8);ctx.fill();ctx.shadowColor='transparent';ctx.stroke();
+  ctx.fillStyle=tokens.surface;ctx.strokeStyle=tokens.context;ctx.lineWidth=1;
+  ctx.beginPath();ctx.roundRect(0,0,cardW,cardH,8);ctx.fill();ctx.stroke();
   let y=pad;ctx.textBaseline='top';ctx.fillStyle=tokens.heading;ctx.font=`600 16px ${tokens.fontText}`;
   title.forEach(line=>{ctx.fillText(line,pad,y);y+=18;});ctx.font=`14px ${tokens.fontText}`;ctx.fillStyle=tokens.muted;
   subtitle.forEach(line=>{ctx.fillText(line,pad,y);y+=18;});y+=10;
@@ -461,7 +463,7 @@ function paintPinnedCard(ctx,pin,width,height,tokens) {
       const color=item.kind==='context'?tokens.series[7]:item.kind==='map'?mapExportColor(item.value,model.colorScale,tokens):tokens.series[item.colorSlot];
       ctx.fillStyle=tokens.noData;ctx.fillRect(pad,y,inner,16);
       if(length>0){ctx.fillStyle=color;ctx.fillRect(pad,y,length,16);ctx.strokeStyle=Highcharts.color(color).brighten(-.2).get();ctx.strokeRect(pad+.5,y+.5,Math.max(0,length-1),15);}
-      ctx.fillStyle=tokens.number;ctx.font=`600 14px ${tokens.fontText}`;ctx.fillText(fmtValue(item.value,item.indicator),pad+length+7,y);
+      ctx.fillStyle=tokens.text;ctx.font=`600 14px ${tokens.fontText}`;ctx.fillText(fmtValue(item.value,item.indicator),pad+length+7,y);
     }else{ctx.fillStyle=tokens.muted;ctx.fillText('No data',pad,y);}
     y+=27;
   }
@@ -475,7 +477,8 @@ function mapExportColor(value,scale,tokens){
 async function exportPNG(){
   const tokens=lightTokens(),view=buildView(tokens),pin=pinnedTooltip?structuredClone(pinnedTooltip):null;
   if(!view.charts.length)return null;
-  const width=1200,pad=24,gap=24,cols=Math.min(view.charts.length,2),colW=(width-pad*2-gap*(cols-1))/cols;
+  // Laid out about 900px wide and drawn at twice the scale. The site's frame adds the title, source and logo.
+  const width=900,scale=2,pad=24,gap=24,cols=Math.min(view.charts.length,2),colW=(width-pad*2-gap*(cols-1))/cols;
   decorateView(view,tokens,colW);await document.fonts.ready;
   const images=[];
   for(const [i,spec]of view.charts.entries()){
@@ -488,8 +491,8 @@ async function exportPNG(){
       const image=await svgToImage(chart.getSVG());images.push({image,height:spec.height,index:i});
     }finally{chart?.destroy();holder.remove();}
   }
-  const measure=document.createElement('canvas').getContext('2d'),textW=width-pad*2-100,lines=[[]];let lineWidth=0;
-  chartFootnotes(view).forEach(([label,value],index)=>{
+  const measure=document.createElement('canvas').getContext('2d'),textW=width-pad*2,lines=[[]];let lineWidth=0;
+  chartFootnotes(view).filter(([label])=>label!=='Source').forEach(([label,value],index)=>{
     if(index&&lineWidth)lineWidth+=16;
     for(const run of [{text:`${label}: `,bold:true},...value.split(/\s+/).map(word=>({text:word+' ',bold:false}))]){
       measure.font=`${run.bold?'600':'400'} 16px ${tokens.fontText}`;const w=measure.measureText(run.text).width;
@@ -498,16 +501,15 @@ async function exportPNG(){
   });
   const rowHeights=[];for(let i=0;i<images.length;i+=cols)rowHeights.push(Math.max(...images.slice(i,i+cols).map(x=>x.height)));
   const chartsH=rowHeights.reduce((a,b)=>a+b,0)+gap*(rowHeights.length-1),footerY=pad+chartsH+12;
-  const logo=await loadLogo(),logoW=75,logoH=logo?logo.naturalHeight/logo.naturalWidth*logoW:0;
-  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=Math.ceil(footerY+Math.max(lines.length*24,logoH)+pad);
-  const ctx=canvas.getContext('2d');ctx.fillStyle=tokens.background;ctx.fillRect(0,0,width,canvas.height);
+  const height=Math.ceil((lines.some(line=>line.length)?footerY+lines.length*24:pad+chartsH)+pad);
+  const canvas=document.createElement('canvas');canvas.width=width*scale;canvas.height=height*scale;
+  const ctx=canvas.getContext('2d');ctx.scale(scale,scale);ctx.fillStyle=tokens.background;ctx.fillRect(0,0,width,height);
   let y=pad;
   rowHeights.forEach((h,row)=>{images.slice(row*cols,row*cols+cols).forEach((item,column)=>{
     const x=pad+column*(colW+gap);ctx.drawImage(item.image,x,y,colW,item.height);
     if(pin?.chartIndex===item.index){ctx.save();ctx.translate(x,y);paintPinnedCard(ctx,pin,colW,item.height,tokens);ctx.restore();}
   });y+=h+gap;});
   ctx.textBaseline='top';ctx.fillStyle=tokens.text;lines.forEach((line,i)=>line.forEach(run=>{ctx.font=`${run.bold?'600':'400'} 16px ${tokens.fontText}`;ctx.fillText(run.text,pad+run.x,footerY+i*24);}));
-  if(logo)ctx.drawImage(logo,width-pad-logoW,canvas.height-pad-logoH,logoW,logoH);
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw new Error('Could not create the image');
   return {blob,filename:`housing-${view.name}-${slug(stateLabel())}.png`,mimeType:'image/png'};
 }

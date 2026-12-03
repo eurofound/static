@@ -26,11 +26,27 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function readTokens(el = document.documentElement) {
   const cs = getComputedStyle(el);
   const v = (name) => cs.getPropertyValue(name).trim();
+  // Every step the palette defines, from 1 until the first that's unset.
+  const steps = (name) => {
+    const out = [];
+    for (let i = 1; v(`${name}-${i}`); i++) out.push(v(`${name}-${i}`));
+    return out;
+  };
   const dark = v('color-scheme') === 'dark';
-  const ramp = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => v(`--map-scale-${i}`));
+  const ramp = steps('--map-scale');
+  // Dark text for labels on data is the light theme's foreground.
+  let darkText = v('--foreground');
+  if (dark) {
+    const probe = document.createElement('div');
+    probe.dataset.theme = 'light';
+    probe.hidden = true;
+    document.body.append(probe);
+    darkText = getComputedStyle(probe).getPropertyValue('--foreground').trim();
+    probe.remove();
+  }
   return {
     dark,
-    series: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => v(`--chart-${i}`)),
+    series: steps('--chart'),
     background: v('--background'),
     surface: v('--surface'),
     text: v('--foreground'),
@@ -44,9 +60,9 @@ function readTokens(el = document.documentElement) {
     grid: v('--chart-grid'),
     label: v('--chart-label'),
     labelStrong: v('--chart-label-strong'),
-    onData: v('--bar-label'),
-    number: v('--tooltip-number'),
-    // Keep all nine ERM stops in both themes.
+    onData: v('--chart-label-on-data'),
+    darkText,
+    // Low → high. The steps run light to dark, so dark mode reverses them (and has fewer).
     ramp: dark ? ramp.slice().reverse() : ramp,
     noData: v('--map-no-data'),
     fontText: v('--font-source-sans-3'),
@@ -54,6 +70,19 @@ function readTokens(el = document.documentElement) {
   };
 }
 let T = readTokens();
+
+// Labels inside a bar, by series slot, for the dashboard palette (embed v2 contrast table):
+// white on 1, 3, 5, 8 and dark text on 2, 7, 9 in light mode; dark text on all in dark mode.
+// null: neither reaches 4.5:1, so the label goes outside the bar.
+const ON_DATA_WHITE = [0, 2, 4, 7];
+const ON_DATA_DARK = [1, 6, 8];
+function labelOnFill(color, t = T) {
+  const slot = t.series.indexOf(color);
+  if (t.dark) return t.darkText;
+  if (ON_DATA_WHITE.includes(slot)) return t.onData;
+  if (ON_DATA_DARK.includes(slot)) return t.darkText;
+  return null;
+}
 
 /* ---------- Helpers ---------- */
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -381,8 +410,99 @@ function init() {
     switchTab(els.tabs[next].dataset.tab);
   });
 
+  defaultView = viewParams();
+  applyUrlView();
   renderView();
   markReady();
+}
+
+/* ---------- The view in the URL (embed v2: reportState) ---------- */
+// Lists are comma-separated, so names (some contain commas) go as slugs and countries as codes.
+const TABS = ['bar', 'map', 'radar', 'country', 'radar2'];
+const slugOf = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+let defaultView = null;
+
+function countryCodes() {
+  return new Map(rawData.map((d) => [d['Country Name'], d['Country Code']]));
+}
+
+function viewParams() {
+  const codes = countryCodes();
+  const countries = (names) => names.map((n) => codes.get(n)).filter(Boolean).join(',');
+  const slugs = (names) => names.map(slugOf).join(',');
+  return {
+    view: state.tab,
+    indicator: slugOf(state.indicator),
+    geo: state.mapViewMode,
+    breakdown: slugOf(state.topCat),
+    categories: slugs(state.barCategories),
+    'map-categories': slugs(state.mapCategories),
+    countries: countries(state.barCountries),
+    sort: state.barSort,
+    'radar-countries': countries(state.radarCountries),
+    country: codes.get(state.cpCountry) || '',
+    group: slugOf(state.cpCategory),
+    'compare-countries': countries(state.r2Countries),
+    indicators: slugs(state.globalIndicators),
+  };
+}
+
+/** Report the whole view, leaving out what's at its default (and anything over the site's 200-character limit). */
+function reportView() {
+  if (!defaultView) return;
+  const params = {};
+  Object.entries(viewParams()).forEach(([k, v]) => {
+    if (v && v !== defaultView[k] && v.length <= 200) params[k] = v;
+  });
+  reportState(params);
+}
+
+/** On start: apply the view from our own query parameters, ignoring values the data no longer has. */
+function applyUrlView() {
+  const p = new URLSearchParams(location.search);
+  const byCode = new Map([...countryCodes()].map(([name, code]) => [code.toLowerCase(), name]));
+  const list = (key) => [...new Set((p.get(key) || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))];
+  const find = (value, options) => options.find((o) => slugOf(o) === value);
+  const countriesOf = (key) => list(key).map((c) => byCode.get(c)).filter(Boolean);
+  const namesOf = (key, options) => list(key).map((s) => find(s, options)).filter(Boolean);
+
+  // The indicator first: it sets the topic, breakdowns and categories.
+  const indicator = find(p.get('indicator'), [...rowsByIndicator.keys()]);
+  if (indicator && indicator !== state.indicator) {
+    state.topic = rawData.find((d) => d['Indicator name'] === indicator)['Topic'];
+    els.topics.querySelectorAll('.ef-chip').forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === state.topic)));
+    updateIndicators(indicator);
+  }
+  if (p.get('geo') === 'nuts') state.mapViewMode = 'nuts';
+  if (TABS.includes(p.get('view'))) switchTab(p.get('view'), false);
+  updateBreakdowns(); // checks that the indicator has regions, keeps the breakdown and categories
+
+  const breakdown = find(p.get('breakdown'), [...els.cat.options].map((o) => o.value).filter(Boolean));
+  if (breakdown && breakdown !== state.topCat) {
+    state.topCat = breakdown;
+    els.cat.value = breakdown;
+    updateCategoryList();
+  }
+  const barCats = namesOf('categories', state.allCats).slice(0, MAX.barCat);
+  if (barCats.length) state.barCategories = barCats;
+  const mapCats = namesOf('map-categories', state.allCats).slice(0, MAX.mapCat);
+  if (mapCats.length) state.mapCategories = mapCats;
+  buildPicker('cat', state.allCats);
+
+  const barCountries = countriesOf('countries');
+  if (barCountries.length) { state.barCountries = barCountries; buildPicker('barCountry', allCountries); }
+  if (p.get('sort') === 'desc' || p.get('sort') === 'alpha') state.barSort = p.get('sort');
+  const radar = countriesOf('radar-countries').slice(0, MAX.radarCountry);
+  if (radar.length) { state.radarCountries = radar; buildPicker('radarCountry', allCountries); }
+  const country = countriesOf('country')[0];
+  if (country) { state.cpCountry = country; els.cpCountrySel.value = country; buildPicker('cpCountry', allCountries); }
+  const group = find(p.get('group'), [...els.cpCatSel.options].map((o) => o.value));
+  if (group) { state.cpCategory = group; els.cpCatSel.value = group; }
+  const compare = countriesOf('compare-countries').slice(0, MAX.r2Country);
+  if (compare.length) { state.r2Countries = compare; buildPicker('r2Country', allCountries); }
+  const allIndicators = [...new Set(rawData.map((d) => d['Indicator name']))];
+  const indicators = namesOf('indicators', allIndicators).slice(0, MAX.globalInd);
+  if (indicators.length) { state.globalIndicators = indicators; buildGlobalIndicatorList(); }
 }
 
 function buildGlobalIndicatorList() {
@@ -477,7 +597,7 @@ function setMapView(mode) {
   renderView();
 }
 
-function switchTab(tab) {
+function switchTab(tab, render = true) {
   if (tab === state.tab) return;
   closePopovers();
   state.tab = tab;
@@ -495,7 +615,7 @@ function switchTab(tab) {
     els.catLabel.textContent = `Categories (max ${PICKERS.cat.max()})`;
     buildPicker('cat', state.allCats);
   }
-  renderView();
+  if (render) renderView();
 }
 
 function cycleIndicator(direction) {
@@ -947,7 +1067,31 @@ function lightTokens() {
   return light;
 }
 
-function svgToImage(svg) {
+// An SVG drawn as an image can't see the page's fonts: give it the site's own, as data URLs.
+const EXPORT_FONTS = [
+  ['Source Sans 3', 400, 'sourcesans3-400'], ['Source Sans 3', 600, 'sourcesans3-600'], ['Source Sans 3', 700, 'sourcesans3-700'],
+  ['Roboto', 500, 'roboto-500'], ['Roboto', 600, 'roboto-600'],
+];
+let exportFontCss = null;
+function loadExportFonts() {
+  exportFontCss = exportFontCss || Promise.all(EXPORT_FONTS.map(async ([family, weight, file]) => {
+    const r = await fetch(`https://www.eurofound.europa.eu/api/embed/v2/fonts/${file}.ttf`);
+    if (!r.ok) throw new Error(`${file}: ${r.status}`);
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return `@font-face{font-family:'${family}';font-weight:${weight};src:url(data:font/ttf;base64,${btoa(binary)}) format('truetype')}`;
+  })).then((rules) => rules.join(''), (error) => {
+    console.warn('Export fonts unavailable; using fallbacks.', error);
+    exportFontCss = null;
+    return '';
+  });
+  return exportFontCss;
+}
+
+async function svgToImage(svg) {
+  const fonts = await loadExportFonts();
+  if (fonts) svg = svg.replace(/<svg\b[^>]*>/, (open) => `${open}<style>${fonts}</style>`);
   return new Promise((resolve, reject) => {
     const img = new Image();
     const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
@@ -957,15 +1101,6 @@ function svgToImage(svg) {
   });
 }
 
-async function loadLogo() {
-  try {
-    const r = await fetch('eurofound-logo.svg');
-    if (!r.ok) return null;
-    return await svgToImage(await r.text());
-  } catch (e) {
-    return null;
-  }
-}
 
 function wrapText(ctx, text, maxWidth) {
   const lines = [];
@@ -1007,13 +1142,18 @@ function buildCSV() {
 }
 
 
-/* ---------- Embed script: talks to the Eurofound site ---------- */
+/* ---------- Embed script: talks to the Eurofound site (embed v2) ---------- */
 const EF_SOURCE = 'ef-embed';
+// One visualisation at a time: the card's buttons only. png also gives the card its PDF button.
 const EXPORTS = ['png', 'csv'];
 const isEmbedded = window.parent !== window;
 let ready = false;
 let themeFromHost = false;
 let lastHeight = 0;
+let nextDownload = 0;
+let downloadLabels = null; // the card's labels, from the site's hello
+let lastState = null; // the view, for the site's URL
+const downloads = new Map(); // request → the button waiting for the site
 
 /** Read the tokens again and re-render the charts, keeping the visitor's selections and map zoom. */
 function redraw() {
@@ -1039,8 +1179,16 @@ function toHost(message) {
   if (isEmbedded) window.parent.postMessage({ source: EF_SOURCE, ...message }, '*');
 }
 
+/** The whole view as { name: 'value' } strings, on start and on every change. */
+function reportState(params) {
+  lastState = params;
+  toHost({ type: 'state', params });
+}
+
 function announce() {
   toHost({ type: 'ready', exports: EXPORTS, languages: EF_LANGUAGES });
+  // The site forgets the view on every load, so report it again.
+  if (lastState) toHost({ type: 'state', params: lastState });
 }
 
 // Measure <body>: documentElement.scrollHeight never drops below the iframe's height, so it can't shrink.
@@ -1053,10 +1201,42 @@ function setTheme(theme) {
   if (theme !== 'light' && theme !== 'dark') return;
   if (document.documentElement.dataset.theme === theme) return;
   document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="color-scheme"]').content = theme;
   redraw();
 }
 
 new ResizeObserver(() => requestAnimationFrame(() => postHeight())).observe(document.body);
+
+// Per-chart download buttons: the site labels them, then builds, brands and saves the file.
+function labelDownloads() {
+  if (!downloadLabels) return;
+  for (const button of document.querySelectorAll('[data-ef-download]')) {
+    const busy = button.getAttribute('aria-busy') === 'true';
+    const label = busy ? downloadLabels.busy : downloadLabels[button.dataset.efDownload];
+    if (!label) continue;
+    if (button.textContent !== label) button.textContent = label;
+    const name = button.dataset.efChart ? `${label}: ${button.dataset.efChart}` : label;
+    if (button.getAttribute('aria-label') !== name) button.setAttribute('aria-label', name);
+  }
+}
+
+new MutationObserver(labelDownloads).observe(document.body, {
+  childList: true,
+  subtree: true,
+  attributes: true,
+  attributeFilter: ['data-ef-chart', 'data-ef-download', 'aria-busy'],
+});
+
+document.addEventListener('click', (event) => {
+  const button = event.target.closest?.('[data-ef-download]');
+  if (!button || button.getAttribute('aria-disabled') === 'true') return;
+  const request = `download-${++nextDownload}`;
+  downloads.set(request, button);
+  button.setAttribute('aria-disabled', 'true');
+  button.setAttribute('aria-busy', 'true');
+  const { efDownload: format, efVisual: visual } = button.dataset;
+  toHost({ type: 'download', format, visual, request });
+});
 
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
   const fromUrl = new URLSearchParams(location.search).has('theme');
@@ -1071,9 +1251,21 @@ window.addEventListener('message', async (event) => {
     themeFromHost = true;
     setTheme(data.theme);
   } else if (data.type === 'hello') {
+    // The site sizes the frame to the content from now on, so theme.css hides the page's scrollbar.
+    document.documentElement.setAttribute('data-ef-site', '');
+    // Per-chart download buttons show only when the site can build their files.
+    const siteDownloads = Array.isArray(data.features) && data.features.includes('download');
+    downloadLabels = siteDownloads ? data.downloadLabels : null;
+    labelDownloads();
+    document.documentElement.toggleAttribute('data-ef-site-downloads', siteDownloads);
     // The site forgets the height on every load, so report it even while data is loading.
     if (ready) announce();
     postHeight(true);
+  } else if (data.type === 'download-done') {
+    const button = downloads.get(data.request);
+    downloads.delete(data.request);
+    button?.removeAttribute('aria-disabled');
+    button?.removeAttribute('aria-busy');
   } else if (data.type === 'export') {
     const reply = (message) =>
       event.source.postMessage(
@@ -1082,8 +1274,10 @@ window.addEventListener('message', async (event) => {
       );
     try {
       if (!ready) throw new Error('Data is still loading');
-      if (!EXPORTS.includes(data.format)) throw new Error(`No ${data.format} export`);
-      const file = await buildExport(data.format);
+      if (!data.visual && !EXPORTS.includes(data.format)) {
+        throw new Error(`No ${data.format} export`);
+      }
+      const file = await buildExport(data.format, data.visual);
       if (!file) throw new Error('Nothing to export in the current view');
       reply({ type: 'export-result', ...file });
     } catch (error) {
