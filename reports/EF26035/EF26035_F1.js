@@ -1,4 +1,4 @@
-/* Eurofound embed v1. Supplied Eurostat observations; no chart or export service. */
+/* Eurofound embed v2 (EF26035_embed.js). Supplied Eurostat observations; no chart or export service. */
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -6,12 +6,11 @@
   const state = { mode:document.body.dataset.single?'combined':'split', hidden:new Set() };
   const number = new Intl.NumberFormat('en',{minimumFractionDigits:1,maximumFractionDigits:1});
   const esc = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
-  let data, ready=false, themeFromHost=false, lastHeight=0, lastWidth=0, resizeFrame=0, animationFrame=0;
+  let data, ready=false, lastWidth=0, resizeFrame=0, animationFrame=0;
 
   const rows = new Map();
   const SVG_CSS = `
     .time-chart{font-family:var(--font-source-sans-3);font-size:14px}
-    .time-chart .series-0{--series:var(--chart-1)}.time-chart .series-1{--series:var(--chart-2)}
     .time-chart .grid-line{stroke:var(--chart-grid);stroke-width:.5;opacity:.75}
     .time-chart .axis-line{stroke:var(--chart-axis);stroke-width:1}
     .time-chart .axis-text{fill:var(--chart-label);font-size:14px}
@@ -20,10 +19,13 @@
     .time-chart .area{stroke:none}
     .time-chart .data-line{fill:none;stroke:var(--series);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
     .time-chart .data-point{fill:var(--series);stroke:none}
-    .time-chart .point-label{fill:var(--series);font-size:13px;font-weight:500}
+    .time-chart .point-label{fill:var(--series);font-size:13px;font-weight:600}
     .time-chart .year-target{fill:transparent;stroke:none;cursor:pointer}
     .time-chart .year-target:focus,.time-chart .year-target:focus-visible{outline:none}
     .time-chart .crosshair{stroke:var(--chart-label);stroke-width:.8;opacity:.45;pointer-events:none}
+    .export-title{fill:var(--heading);font-family:var(--font-roboto);font-size:16px;font-weight:600}
+    .export-legend{fill:var(--foreground);font-family:var(--font-source-sans-3);font-size:14px}
+    .export-swatch{stroke:var(--series);stroke-width:2.5;stroke-linecap:round}
   `;
   const visible = () => data.measures.filter(m=>!state.hidden.has(m.key));
   const legendLabel = m => m.key==='unable_to_keep_home_warm'?'Inability to keep house adequately warm':m.label;
@@ -144,7 +146,6 @@
         animationFrame=requestAnimationFrame(frame);
       }
     }
-    postHeight();
   }
   function updateStatus() {
     $('status').textContent=`${data.measures.length===1?'Single chart':state.mode==='combined'?'Combined chart':'Side-by-side charts'}. ${visible().length} of ${data.measures.length} indicators displayed.`;
@@ -154,14 +155,14 @@
     state.mode=mode;
     $('combined-view').setAttribute('aria-pressed',String(mode==='combined'));
     $('split-view').setAttribute('aria-pressed',String(mode==='split'));
-    render(true);updateStatus();
+    render(true);updateStatus();reportView();
   }
   $('combined-view')?.addEventListener('click',()=>changeMode('combined'));
   $('split-view')?.addEventListener('click',()=>changeMode('split'));
   document.querySelectorAll('.legend-item').forEach(button=>button.addEventListener('click',()=>{
     if(!ready)return;const key=button.dataset.indicator;
     if(state.hidden.has(key))state.hidden.delete(key);else state.hidden.add(key);
-    button.setAttribute('aria-pressed',String(!state.hidden.has(key)));render(true);updateStatus();
+    button.setAttribute('aria-pressed',String(!state.hidden.has(key)));render(true);updateStatus();reportView();
   }));
 
   function hideTooltip(){tooltipUI.close();}
@@ -199,61 +200,61 @@
     target.setAttribute('tabindex','0');target.focus({preventScroll:true});tooltipUI.preview(target);
   });
 
-  const quote=v=>/[",\r\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:String(v);
-  function readTokens(el=document.documentElement) {
-    const css=getComputedStyle(el);
-    return Object.fromEntries(['background','surface','foreground','heading','chart-axis','chart-grid','chart-label','font-source-sans-3','font-roboto','chart-1','chart-2'].map(k=>[k,css.getPropertyValue('--'+k).trim()]));
+  // Light-theme export of the view on screen: chart title or legend, axes and units; the site adds
+  // the data item's title, source, notes and logo around it.
+  const EXPORT_WIDTH=900,EXPORT_HEIGHT=450,EXPORT_TOP=40;
+  function exportMarkup() {
+    const selected=visible(),combined=state.mode==='combined',w=EXPORT_WIDTH,h=EXPORT_HEIGHT;
+    let header='';
+    if(document.body.dataset.single){
+      header=`<text class="export-title" x="0" y="20">${esc(legendLabel(data.measures[0]))}</text>`;
+    }else if(combined){
+      let x=0;
+      selected.forEach(m=>{const i=data.measures.indexOf(m),label=legendLabel(m);
+        header+=`<g class="series-${i}"><line class="export-swatch" x1="${x}" x2="${x+24}" y1="15" y2="15"/><text class="export-title" x="${x+32}" y="20">${esc(label)}</text></g>`;
+        x+=32+EFEmbed.textWidth(label,`600 16px ${EFEmbed.readTokens().fontHeading}`)+28;});
+    }else{
+      const places=layout(w,h-EXPORT_TOP,false);
+      selected.forEach(m=>{const i=data.measures.indexOf(m);header+=`<text class="export-title" x="${places[i].x}" y="20">${esc(legendLabel(m))}</text>`;});
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${header}<g transform="translate(0 ${EXPORT_TOP})">${chartSvg(w,h-EXPORT_TOP,{interactive:false,exportId:'export'})}</g></svg>`;
   }
   async function buildExport(format) {
     const selected=visible();
     if(format==='csv'){
       const lines=[['Title',data.title],['Geography',data.geography],['Unit',data.unit],['Indicators',selected.map(m=>m.label).join('; ')||'None selected'],['Source',data.source],...(data.notes?[['Notes',data.notes]]:[]),['Exported at',new Date().toISOString()],[],['indicator','indicator_label','year','value','unit','flag','flag_label','source_dataset','source_cell']];
       selected.forEach(m=>rows.get(m.key).forEach(r=>lines.push([m.key,m.label,r.year,r.value,data.unit,r.flag,r.flag==='e'?'Estimated':'',m.dataset,r.source_cell])));
-      return {blob:new Blob(['\ufeff'+lines.map(r=>r.map(quote).join(',')).join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}),filename:data.id+'.csv',mimeType:'text/csv'};
+      return EFEmbed.csvFile(lines,data.id);
     }
-    if(format!=='png')throw Error('Unsupported export format.');
-    const probe=document.createElement('div');probe.dataset.theme='light';probe.hidden=true;document.body.append(probe);
-    const light=readTokens(probe);probe.remove();
-    const width=1200,height=700,style=Object.entries(light).map(([k,v])=>`--${k}:${v}`).join(';');
-    let svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" style="${esc(style)};font-family:${esc(light['font-source-sans-3'])}"><rect width="100%" height="100%" fill="${esc(light.background)}"/><text x="32" y="40" fill="${esc(light.heading)}" font-family="${esc(light['font-roboto'])}" font-size="23" font-weight="600">${esc(data.title)}</text>`;
-    selected.forEach((m,i)=>{const color=light[`chart-${data.measures.indexOf(m)+1}`];svg+=`<line x1="32" x2="60" y1="${73+i*26}" y2="${73+i*26}" stroke="${esc(color)}" stroke-width="3"/><text x="70" y="${79+i*26}" fill="${esc(light.foreground)}" font-size="18">${esc(legendLabel(m))}</text>`;});
-    if(!selected.length)svg+=`<text x="32" y="79" fill="${esc(light.foreground)}" font-size="18">No indicators selected</text>`;
-    svg+=`<g transform="translate(32 126)">${chartSvg(1136,466,{interactive:false,exportId:'export'})}</g>`;
-    svg+=`<text x="32" y="638" fill="${esc(light.foreground)}" font-size="16">${esc('Source: '+data.source)}</text></svg>`;
-    const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
-    try{
-      const image=new Image();image.src=url;await image.decode();
-      const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;canvas.getContext('2d').drawImage(image,0,0);
-      const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Could not create the image.')),'image/png'));
-      return {blob,filename:data.id+'.png',mimeType:'image/png'};
-    }finally{URL.revokeObjectURL(url);}
+    if(!selected.length)return null;
+    return EFEmbed.exportSvg(exportMarkup(),{width:EXPORT_WIDTH,height:EXPORT_HEIGHT,format,filename:data.id});
   }
-  function toHost(message){if(window.parent!==window)window.parent.postMessage({source:'ef-embed',...message},'*');}
-  function announce(){toHost({type:'ready',exports:['png','csv'],languages:EF_LANGUAGES});}
-  function postHeight(force=false){const height=Math.ceil(document.body.getBoundingClientRect().height);if(force||height!==lastHeight)toHost({type:'resize',height:(lastHeight=height)});}
-  function setTheme(theme){if(['light','dark'].includes(theme))document.documentElement.dataset.theme=theme;}
-  new ResizeObserver(()=>requestAnimationFrame(()=>postHeight())).observe(document.body);
+
+  // The view in the page URL: ?view=combined and ?hide=<indicator keys>, defaults left out.
+  function readView() {
+    if(document.body.dataset.single)return;
+    const params=EFEmbed.viewParams();
+    if(params.get('view')==='combined')state.mode='combined';
+    (params.get('hide')||'').split(',').filter(k=>data.measures.some(m=>m.key===k)).forEach(k=>state.hidden.add(k));
+    if(state.hidden.size===data.measures.length)state.hidden.clear();
+    $('combined-view')?.setAttribute('aria-pressed',String(state.mode==='combined'));
+    $('split-view')?.setAttribute('aria-pressed',String(state.mode==='split'));
+    document.querySelectorAll('.legend-item').forEach(b=>b.setAttribute('aria-pressed',String(!state.hidden.has(b.dataset.indicator))));
+  }
+  function reportView() {
+    if(document.body.dataset.single)return;
+    EFEmbed.reportState({view:state.mode==='combined'?'combined':undefined,hide:[...state.hidden].join(',')||undefined});
+  }
+
+  EFEmbed.init({exports:['png','pdf','csv'],redraw(){},buildExport});
   new ResizeObserver(()=>{
     const width=stage.clientWidth;if(Math.abs(width-lastWidth)>.5){lastWidth=width;cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{if(ready)render();});}
   }).observe(stage);
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',event=>{
-    const t=new URLSearchParams(location.search).get('theme');if(!['light','dark'].includes(t)&&!themeFromHost)setTheme(event.matches?'dark':'light');
-  });
-  window.addEventListener('message',async event=>{
-    const message=event.data;if(event.source!==window.parent||!message||typeof message!=='object')return;
-    if(message.type==='set-theme'&&['light','dark'].includes(message.theme)){themeFromHost=true;setTheme(message.theme);}
-    else if(message.type==='hello'){if(ready)announce();postHeight(true);}
-    else if(message.type==='export'){
-      const reply=result=>event.source.postMessage({source:'ef-embed',id:message.id,format:message.format,...result},event.origin==='null'?'*':event.origin);
-      try{if(!ready)throw Error('Data is still loading.');reply({type:'export-result',...await buildExport(message.format)});}
-      catch(error){reply({type:'export-error',message:error.message});}
-    }
-  });
   fetch(document.body.dataset.source).then(r=>{if(!r.ok)throw Error('The chart data could not be loaded.');return r.json();}).then(async input=>{
-    validate(input);data=input;await document.fonts.ready;render();ready=true;
+    validate(input);data=input;readView();await document.fonts.ready;render();ready=true;
     document.querySelectorAll('button').forEach(b=>b.disabled=false);
-    $('status').className='sr-only';updateStatus();announce();postHeight(true);
+    $('status').className='sr-only';updateStatus();reportView();EFEmbed.markReady();
   }).catch(error=>{
-    $('status').className='ef-notice ef-notice--danger loading-message';$('status').textContent=`${error.message} Please reload the page.`;stage.setAttribute('aria-busy','false');postHeight(true);
+    $('status').className='ef-notice ef-notice--danger loading-message';$('status').textContent=`${error.message} Please reload the page.`;stage.setAttribute('aria-busy','false');EFEmbed.postHeight(true);
   });
 })();

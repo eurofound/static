@@ -1,11 +1,11 @@
-/* Eurofound embed v1. Published data omit country identifiers. No external chart or export service. */
+/* Eurofound embed v2 (EF26035_embed.js). Published data omit country identifiers. No external chart or export service. */
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
   const stage = $('charts'), tooltip = $('tooltip'), root = document.querySelector('.chart-embed');
   const state = { mode: 'multiple', indicator: 'housing_barometer', hiddenGroups: new Set() };
   const number = new Intl.NumberFormat(document.documentElement.lang,{minimumFractionDigits:1,maximumFractionDigits:2});
-  let data, ready=false, themeFromHost=false, lastHeight=0, lastWidth=0, resizeFrame=0;
+  let data, ready=false, lastWidth=0, resizeFrame=0;
   let morphFrame=0;
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const samples=new Map(), curves=new Map();
@@ -13,7 +13,6 @@
   const key=(m,g)=>`${m}:${g}`;
   const SVG_CSS=`
     .density-chart{font-family:var(--font-source-sans-3);font-size:14px}
-    .density-chart .group-0{--series:var(--chart-1)}.density-chart .group-1{--series:var(--chart-2)}.density-chart .group-2{--series:var(--chart-3)}
     .density-chart .grid-line{stroke:var(--chart-grid);stroke-width:.5;opacity:.75}
     .density-chart .axis-line{stroke:var(--chart-axis);stroke-width:1}
     .density-chart .axis-text{fill:var(--chart-label);font-size:14px}
@@ -28,13 +27,18 @@
     .density-chart .mean-hit{fill:transparent;stroke:none;pointer-events:all}
     .density-chart .mean-point{cursor:pointer}
     .density-chart .mean-point:focus,.density-chart .mean-point:focus-visible{outline:none}
+    .density-chart .mean-point:focus-visible .mean-hit{stroke:var(--focus-ring);stroke-width:3}
     .density-chart .rug-halo{stroke:var(--series-outline);stroke-width:3.4}
     .density-chart .rug-line{stroke:var(--series);stroke-width:1.8}
     .density-chart .rug-point{cursor:pointer}
-    .density-chart .rug-focus{stroke:var(--chart-label-strong);fill:none;stroke-width:1.4;opacity:0}
+    .density-chart .rug-focus{stroke:var(--focus-ring);fill:none;stroke-width:3;opacity:0}
+    .density-chart .rug-point:focus-visible .rug-focus{opacity:1}
     .density-chart .rug-point:focus,.density-chart .rug-point:focus-visible{outline:none}
     .density-chart .series-layer{opacity:1;visibility:visible;transition:opacity 300ms ease,visibility 0s}
     .density-chart .series-layer.is-hidden{opacity:0;visibility:hidden;pointer-events:none;transition:opacity 300ms ease,visibility 0s 300ms}
+    @media(prefers-reduced-motion:reduce){.density-chart .series-layer,.density-chart .series-layer.is-hidden{transition:none}}
+    .export-legend{fill:var(--foreground);font-family:var(--font-source-sans-3);font-size:14px}
+    .export-swatch{stroke:var(--series);stroke-width:2.5}
   `;
 
   function prepare(input) {
@@ -60,7 +64,7 @@
     const step=[1,2,5,10].find(n=>n>=rawStep/power)*power;
     return {max:Math.ceil(target/step)*step,step};
   }
-  function chartSvg(m,w,h,{interactive=true,x=0,y=0,title=false,showYAxis=true,showYTitle=true,largeXLabels=false}={}) {
+  function chartSvg(m,w,h,{interactive=true,x=0,y=0,title=false,showYAxis=true,showYTitle=true,largeXLabels=false,idPrefix='plot'}={}) {
     const left=46,right=13,top=title?49:24,bottom=32,markHeight=18,rugGap=6;
     const axisY=h-bottom,base=axisY-markHeight-rugGap;
     const pw=Math.max(1,w-left-right),ph=Math.max(1,base-top);
@@ -69,7 +73,7 @@
     const sx=v=>left+v/100*pw, sy=v=>base-v/scale.max*ph;
     let content=`<style>${SVG_CSS}</style><desc>Fitted density curves with 27 Member State scores per group. Dashed vertical lines show supplied EU27 averages; hover or focus for their values. Country ticks sit below the distributions. Use arrow keys on country ticks to inspect scores.</desc>`;
     if(title)content+=`<text class="export-title" x="${left}" y="21">${esc(m.label)}</text>`;
-    content+=`<defs><clipPath id="plot-${esc(m.key)}"><rect x="${left}" y="${top-2}" width="${pw+1}" height="${ph+3}"/></clipPath></defs>`;
+    content+=`<defs><clipPath id="${idPrefix}-${esc(m.key)}"><rect x="${left}" y="${top-2}" width="${pw+1}" height="${ph+3}"/></clipPath></defs>`;
     [0,25,50,75,100].forEach(v=>content+=`<line class="grid-line grid-vertical" x1="${sx(v)}" x2="${sx(v)}" y1="${top}" y2="${base}"/>`);
     for(let i=0;i<=Math.round(scale.max/scale.step);i++){
       const v=i*scale.step;
@@ -84,7 +88,7 @@
       const line=curves.get(key(m.key,g)).map(([xx,yy],i)=>`${i?'L':'M'}${sx(xx).toFixed(3)},${sy(yy).toFixed(3)}`).join(' ');
       const mean=m.averages[g];
       const meanAttributes=interactive?`class="mean-point" tabindex="${state.hiddenGroups.has(g)?-1:0}" role="button" aria-label="${esc(m.label)}, ${g} EU27 average, ${number.format(mean)} out of 100." data-metric="${m.key}" data-group="${g}" data-value="${mean}"`:'';
-      content+=`<g class="group-${gi} series-layer${state.hiddenGroups.has(g)?' is-hidden':''}" data-series="${g}" aria-hidden="${state.hiddenGroups.has(g)}" clip-path="url(#plot-${esc(m.key)})"><path class="curve-area" data-morph="area-${gi}" d="${line} L${sx(100)},${base} L${sx(0)},${base} Z"/><path class="curve-halo" data-morph="halo-${gi}" d="${line}"/><path class="curve-line" data-morph="line-${gi}" d="${line}"/><g ${meanAttributes}><line class="mean-halo" data-morph="mean-halo-${gi}" x1="${sx(mean)}" x2="${sx(mean)}" y1="${top}" y2="${base}"/><line class="mean-line" data-morph="mean-${gi}" x1="${sx(mean)}" x2="${sx(mean)}" y1="${top}" y2="${base}"/>${interactive?`<rect class="mean-hit" data-morph="mean-hit-${gi}" x="${sx(mean)-6}" y="${top}" width="12" height="${ph}"/>`:''}</g></g>`;
+      content+=`<g class="group-${gi} series-layer${state.hiddenGroups.has(g)?' is-hidden':''}" data-series="${g}" aria-hidden="${state.hiddenGroups.has(g)}" clip-path="url(#${idPrefix}-${esc(m.key)})"><path class="curve-area" data-morph="area-${gi}" d="${line} L${sx(100)},${base} L${sx(0)},${base} Z"/><path class="curve-halo" data-morph="halo-${gi}" d="${line}"/><path class="curve-line" data-morph="line-${gi}" d="${line}"/><g ${meanAttributes}><line class="mean-halo" data-morph="mean-halo-${gi}" x1="${sx(mean)}" x2="${sx(mean)}" y1="${top}" y2="${base}"/><line class="mean-line" data-morph="mean-${gi}" x1="${sx(mean)}" x2="${sx(mean)}" y1="${top}" y2="${base}"/>${interactive?`<rect class="mean-hit" data-morph="mean-hit-${gi}" x="${sx(mean)-6}" y="${top}" width="12" height="${ph}"/>`:''}</g></g>`;
     });
     data.groups.forEach((g,gi)=>{
       if(!interactive&&state.hiddenGroups.has(g))return;
@@ -161,7 +165,6 @@
     updateEmptyState();
     if(previous)morphFrom(previous,forceMotion);
     stage.setAttribute('aria-busy','false');
-    postHeight();
   }
   function toggleGroup(group) {
     if(!ready)return;
@@ -180,6 +183,7 @@
       requestAnimationFrame(()=>layers.forEach(layer=>{layer.style.removeProperty('opacity');layer.style.removeProperty('visibility');}));
     }
     $('status').textContent=visibleGroups().length?`Showing ${data.groupLabel.toLowerCase()}: ${visibleGroups().join(', ')}.`:'No groups selected. Select a group in the legend to display it.';
+    reportView();
   }
   document.querySelectorAll('.legend-item').forEach(button=>button.addEventListener('click',()=>toggleGroup(button.dataset.income)));
 
@@ -226,6 +230,7 @@
     $('indicator-control').hidden=mode!=='single';
     render();
     $('status').textContent=mode==='multiple'?'Showing all four indicators.':`Showing ${data.measures.find(m=>m.key===state.indicator).label}.`;
+    reportView();
   }
   $('single-view').addEventListener('click',()=>changeMode('single'));
   $('multiple-view').addEventListener('click',()=>changeMode('multiple'));
@@ -238,6 +243,7 @@
     if(!ready||state.indicator===value)return;
     state.indicator=value;$('indicator').value=value;updateIndicatorLabel();render({animate:true,forceMotion:true});
     $('status').textContent=`Showing ${data.measures.find(m=>m.key===state.indicator).label}.`;
+    reportView();
   }
   function stepIndicator(direction) {
     if(!ready)return;
@@ -248,79 +254,76 @@
   $('indicator-previous').addEventListener('click',()=>stepIndicator(-1));
   $('indicator-next').addEventListener('click',()=>stepIndicator(1));
 
-  function readTokens(el=document.documentElement) {
-    const css=getComputedStyle(el),v=name=>css.getPropertyValue(name).trim();
-    return Object.fromEntries(['background','surface','foreground','heading','chart-axis','chart-grid','chart-label','chart-label-strong','font-source-sans-3','font-roboto','chart-1','chart-2','chart-3','series-outline'].map(name=>[name,v(`--${name}`)]));
+  // Light-theme export of the view on screen: legend, panel titles, axes and units; the site adds
+  // the data item's title, source, notes and logo around it.
+  function exportMarkup() {
+    const measures=visibleMeasures(),groups=visibleGroups(),multiple=measures.length>1;
+    const width=900,height=multiple?520:450,legendHeight=36,cols=multiple?2:1,gap=multiple?16:0;
+    const cellWidth=(width-gap*(cols-1))/cols,cellHeight=(height-legendHeight)/Math.ceil(measures.length/cols);
+    const {fontText}=EFEmbed.readTokens(),labelFont=`14px ${fontText}`;
+    let x=0,legend=`<text class="export-legend" x="0" y="20">${esc(data.groupLabel)}</text>`;
+    x+=EFEmbed.textWidth(data.groupLabel,labelFont)+16;
+    groups.forEach(g=>{
+      legend+=`<g class="group-${data.groups.indexOf(g)}"><line class="export-swatch" x1="${x}" x2="${x+24}" y1="15" y2="15"/><text class="export-legend" x="${x+30}" y="20">${esc(g)}</text></g>`;
+      x+=30+EFEmbed.textWidth(g,labelFont)+20;
+    });
+    const panels=measures.map((m,i)=>chartSvg(m,cellWidth,cellHeight,{interactive:false,x:(i%cols)*(cellWidth+gap),y:legendHeight+Math.floor(i/cols)*cellHeight,title:true,showYAxis:cols===1||i%cols===0,showYTitle:i===0,largeXLabels:!multiple,idPrefix:'export-plot'})).join('');
+    return {markup:`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${legend}${panels}</svg>`,width,height};
   }
-  const quote=value=>/[",\r\n]/.test(String(value))?`"${String(value).replace(/"/g,'""')}"`:String(value);
   async function buildExport(format) {
     const measures=visibleMeasures(),groups=visibleGroups();
     if(format==='csv'){
-      const lines=[['Title',data.title],['Indicators',measures.map(m=>m.label).join('; ')],[data.groupLabel,groups.join('; ')||'None selected'],['Source',data.source],['Notes',data.notes],[],['Indicator','Group','Observation type','Score']];
+      const lines=[['Title',data.title],['Indicators',measures.map(m=>m.label).join('; ')],[data.groupLabel,groups.join('; ')||'None selected'],['Unit','Score (0–100)'],['Source',data.source],['Notes',data.notes],['Exported at',new Date().toISOString()],[],['Indicator','Group','Observation type','Score']];
       measures.forEach(m=>groups.forEach(g=>{m.values[g].forEach(v=>lines.push([m.label,g,'Member State',v]));lines.push([m.label,g,'EU27 average',m.averages[g]])}));
-      return {blob:new Blob(['\ufeff'+lines.map(row=>row.map(quote).join(',')).join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}),filename:data.id+'.csv',mimeType:'text/csv'};
+      return EFEmbed.csvFile(lines,data.id);
     }
-    if(format!=='png')throw Error('Unsupported export format.');
-    const probe=document.createElement('div');probe.dataset.theme='light';probe.hidden=true;document.body.append(probe);
-    const light=readTokens(probe);probe.remove();
-    const width=1200,height=measures.length===4?1000:820;
-    const cols=measures.length===4?2:1,cellWidth=(width-64)/cols,cellHeight=measures.length===4?395:610;
-    const tokenStyle=Object.entries(light).map(([name,value])=>`--${name}:${value}`).join(';');
-    let svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" style="${esc(tokenStyle)};font-family:${esc(light['font-source-sans-3'])}"><rect width="100%" height="100%" fill="${esc(light.background)}"/><text x="32" y="38" fill="${esc(light.heading)}" font-family="${esc(light['font-roboto'])}" font-size="25" font-weight="600">${esc(data.title)}</text>`;
-    groups.forEach((g,i)=>svg+=`<line x1="${32+i*160}" x2="${62+i*160}" y1="68" y2="68" stroke="${esc(light[`chart-${data.groups.indexOf(g)+1}`])}" stroke-width="3"/><text x="${70+i*160}" y="74" fill="${esc(light.foreground)}" font-size="18">${g}</text>`);
-    if(!groups.length)svg+=`<text x="32" y="74" fill="${esc(light.foreground)}" font-size="18">No groups selected</text>`;
-    measures.forEach((m,i)=>svg+=chartSvg(m,cellWidth-12,cellHeight,{interactive:false,x:32+(i%cols)*cellWidth,y:92+Math.floor(i/cols)*cellHeight,title:true,showYAxis:cols===1||i%cols===0,showYTitle:i===0,largeXLabels:cols===1}));
-    const notes=[...data.notes.split(/(?<=\.)\s+/),'Source: '+data.source];
-    notes.forEach((note,i)=>svg+=`<text x="32" y="${height-68+i*22}" fill="${esc(light.foreground)}" font-size="16">${esc(note)}</text>`);
-    svg+='</svg>';
-    const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
-    try {
-      const image=new Image();image.src=url;
-      await image.decode();
-      const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
-      canvas.getContext('2d').drawImage(image,0,0);
-      const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Could not create the image.')),'image/png'));
-      return {blob,filename:data.id+'.png',mimeType:'image/png'};
-    }finally{URL.revokeObjectURL(url);}
+    if(!groups.length)return null;
+    const {markup,width,height}=exportMarkup();
+    return EFEmbed.exportSvg(markup,{width,height,format,filename:data.id});
   }
 
-  function toHost(message){if(window.parent!==window)window.parent.postMessage({source:'ef-embed',...message},'*');}
-  function announce(){toHost({type:'ready',exports:['png','csv'],languages:EF_LANGUAGES});}
-  function postHeight(force=false){const height=Math.ceil(document.body.getBoundingClientRect().height);if(force||height!==lastHeight)toHost({type:'resize',height:(lastHeight=height)});}
-  function setTheme(theme){if(!['light','dark'].includes(theme))return;document.documentElement.dataset.theme=theme;/* Inline SVG uses live CSS tokens; selections and focus are retained. */}
-  new ResizeObserver(()=>requestAnimationFrame(()=>postHeight())).observe(document.body);
+  // The view in the page URL: ?view=single, ?indicator=<key> and ?hide=<groups>, defaults left out.
+  const DEFAULT_INDICATOR='housing_barometer';
+  function readView() {
+    const params=EFEmbed.viewParams();
+    if(params.get('view')==='single')state.mode='single';
+    if(data.measures.some(m=>m.key===params.get('indicator')))state.indicator=params.get('indicator');
+    const hidden=(params.get('hide')||'').toLowerCase().split(',');
+    data.groups.filter(g=>hidden.includes(g.toLowerCase())).forEach(g=>state.hiddenGroups.add(g));
+    if(state.hiddenGroups.size===data.groups.length)state.hiddenGroups.clear();
+    $('single-view').setAttribute('aria-pressed',String(state.mode==='single'));
+    $('multiple-view').setAttribute('aria-pressed',String(state.mode==='multiple'));
+    $('indicator-control').hidden=state.mode!=='single';
+    $('indicator').value=state.indicator;
+    document.querySelectorAll('.legend-item').forEach(b=>b.setAttribute('aria-pressed',String(!state.hiddenGroups.has(b.dataset.income))));
+  }
+  function reportView() {
+    EFEmbed.reportState({
+      view:state.mode==='single'?'single':undefined,
+      indicator:state.indicator!==DEFAULT_INDICATOR?state.indicator:undefined,
+      hide:[...state.hiddenGroups].map(g=>g.toLowerCase()).join(',')||undefined,
+    });
+  }
+
+  // Inline SVG uses live CSS tokens, so a theme change needs no redraw.
+  EFEmbed.init({exports:['png','pdf','csv'],redraw(){},buildExport});
   new ResizeObserver(()=>{
     const width=stage.getBoundingClientRect().width;
     if(Math.abs(width-lastWidth)>.5){lastWidth=width;cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{if(ready)render();});}
   }).observe(stage);
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',event=>{
-    const urlTheme=new URLSearchParams(location.search).get('theme');
-    if(!['light','dark'].includes(urlTheme)&&!themeFromHost)setTheme(event.matches?'dark':'light');
-  });
-  window.addEventListener('message',async event=>{
-    const message=event.data;
-    if(event.source!==window.parent||!message||typeof message!=='object')return;
-    if(message.type==='set-theme'&&['light','dark'].includes(message.theme)){themeFromHost=true;setTheme(message.theme);}
-    else if(message.type==='hello'){if(ready)announce();postHeight(true);}
-    else if(message.type==='export'){
-      const reply=result=>event.source.postMessage({source:'ef-embed',id:message.id,format:message.format,...result},event.origin==='null'?'*':event.origin);
-      try{if(!ready)throw Error('Data is still loading.');const file=await buildExport(message.format);reply({type:'export-result',...file});}
-      catch(error){reply({type:'export-error',message:error.message});}
-    }
-  });
 
   fetch(document.body.dataset.source).then(response=>{if(!response.ok)throw Error('The chart data could not be loaded.');return response.json();}).then(async input=>{
     prepare(input);data=input;
     $('indicator').innerHTML=data.measures.map(m=>`<option value="${m.key}">${esc(m.label)}</option>`).join('');
-    updateIndicatorLabel();
+    readView();updateIndicatorLabel();
     await document.fonts.ready;
     render();ready=true;
     ['single-view','multiple-view','indicator','indicator-previous','indicator-next'].forEach(id=>$(id).disabled=false);
     document.querySelectorAll('.legend-item').forEach(button=>button.disabled=false);
-    $('status').className='sr-only';$('status').textContent='Four charts loaded. Each group contains 27 Member State scores.';
-    announce();postHeight(true);
+    $('status').className='sr-only';$('status').textContent=`${state.mode==='multiple'?'Four charts':'One chart'} loaded. Each group contains 27 Member State scores.`;
+    reportView();EFEmbed.markReady();
   }).catch(error=>{
     $('status').className='ef-notice ef-notice--danger loading-message';$('status').textContent=`${error.message} Please reload the page.`;
-    stage.setAttribute('aria-busy','false');postHeight(true);
+    stage.setAttribute('aria-busy','false');EFEmbed.postHeight(true);
   });
 })();
