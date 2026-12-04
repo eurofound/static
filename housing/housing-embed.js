@@ -481,10 +481,26 @@ function setMapView(mode) {
   renderView();
 }
 
+let breakdownBeforeRadar = null;
+
 function switchTab(tab) {
   if (tab === state.tab) return;
   closePopovers();
+  const leavingRadar = state.tab === 'radar';
+  if (tab === 'radar') {
+    // Radar needs several categories, but its default must not replace the map/bar selection.
+    breakdownBeforeRadar = {
+      topCat: state.topCat,
+      barCategories: [...state.barCategories],
+      mapCategories: [...state.mapCategories]
+    };
+  }
   state.tab = tab;
+  if (leavingRadar && breakdownBeforeRadar) {
+    Object.assign(state, breakdownBeforeRadar);
+    breakdownBeforeRadar = null;
+    updateBreakdowns();
+  }
   els.tabs.forEach((t) => {
     const on = t.dataset.tab === tab;
     t.setAttribute('aria-selected', String(on));
