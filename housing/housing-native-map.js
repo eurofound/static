@@ -56,16 +56,20 @@ function housingNumericalLabels(svg, rendered, tokens) {
 
 
 
-// Centre the mainland between the left legend and any right-hand inset column.
-// Retain the renderer's geography scale unless a narrow panel needs a smaller fit.
-function housingCentreMap(svg, rendered, width) {
-  const fit=rendered.layout, [x0,y0,x1,y1]=fit.projectedBounds, padding=8, gap=12;
+// Use the same country reference frame for both geography views. The inset
+// column must never change the mainland's scale or horizontal position.
+function housingCentreMap(svg, rendered, width, reference) {
+  const fit=rendered.layout, [x0,y0,x1,y1]=reference.projectedBounds, padding=8, gap=12;
   const oldScale=fit.scale, oldTranslate=[...fit.translate];
-  const sidebarWidth=fit.insets.length?Math.max(...fit.insets.map(p=>p.width)):0;
-  const mapLeft=fit.legendWidth+padding, mapRight=width-padding-(sidebarWidth?sidebarWidth+gap:0);
-  const scale=Math.min(oldScale,(mapRight-mapLeft)/(x1-x0));
+  const columns=2*Math.max(1,Math.min(4,Math.floor((reference.width-2*padding)/140)));
+  const sidebarWidth=(reference.width-2*padding-(columns-1)*4)/columns;
+  const mapLeft=reference.legendWidth+padding, mapRight=width-padding-sidebarWidth-gap;
+  const scale=Math.min(reference.scale*.86,(mapRight-mapLeft)/(x1-x0));
+  const geographyWidth=(x1-x0)*scale;
+  const centredLeft=(mapLeft+width-padding-geographyWidth)/2;
+  const geographyLeft=Math.max(mapLeft,Math.min(centredLeft,mapRight-geographyWidth));
   fit.scale=scale;fit.mapLeft=mapLeft;fit.mapWidth=mapRight-mapLeft;
-  fit.translate=[mapLeft+(fit.mapWidth-(x1-x0)*scale)/2-x0*scale,2-y0*scale];
+  fit.translate=[geographyLeft-x0*scale,2-y0*scale];
   fit.mainHeight=Math.max(200,Math.ceil((y1-y0)*scale+2*padding));
   const main=rendered.marks.find(({mark})=>!mark.dataset.inset)?.mark.parentNode;
   if(main){
@@ -80,7 +84,7 @@ function housingCentreMap(svg, rendered, width) {
     }
   }
   // Leave the top-right numerical-label toggle clear of the first inset.
-  let bottom=48;
+  let bottom=56;
   for(const panel of fit.insets){
     const left=width-padding-panel.width, top=bottom, dx=left-panel.left, dy=top-panel.top;
     svg.querySelector('[data-map-inset="'+panel.id+'"]').setAttribute('transform',`translate(${dx},${dy})`);
@@ -102,7 +106,7 @@ function housingNativeMap(host, options, tokens, exporting=false) {
   const max=options.colorAxis.max;
   const breaks=Array.from({length:10},(_,i)=>max*i/9);
   const mapOptions={width,breaks,dark:tokens.dark,unit:axisTitle(state.indicator)};
-  const original=api.layout(width,{...mapOptions,rows:data});
+  const original=housingCountryMap.layout(width,mapOptions);
   const height=Math.max(200,16+(original.projectedBounds[3]-original.projectedBounds[1])*original.scale*.86);
   host.replaceChildren();host.classList.add('housing-native-map');host.style.height='auto';host.style.overflow='visible';
   host.setAttribute('aria-hidden','false');host.setAttribute('role','region');host.setAttribute('aria-label',options.title.text);
@@ -110,7 +114,7 @@ function housingNativeMap(host, options, tokens, exporting=false) {
   const sub=document.createElement('p');sub.className='housing-map-subtitle';sub.textContent=options.subtitle.text;
   const svg=document.createElementNS(ns,'svg');host.append(heading,sub,svg);
   const rendered=api.draw(svg,data,{...mapOptions,height,title:options.title.text+'. '+sub.textContent,interactive:!exporting});
-  housingCentreMap(svg,rendered,width);
+  housingCentreMap(svg,rendered,width,original);
   rendered.marks.forEach(({mark})=>mark.querySelectorAll('title').forEach(t=>t.remove()));
   const labels=housingNumericalLabels(svg,rendered,tokens);
   labels.layer.setAttribute('display',housingMapLabelsVisible?'inline':'none');
