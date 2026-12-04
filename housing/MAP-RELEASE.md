@@ -24,3 +24,9 @@ The source CSV is unchanged (Git blob `c48ae4063695aae6ea96b5f82ff19cfb1bf33af3`
 ## Validation
 
 All 29 indicators were checked in country and regional mode, including indicators without regional data, retained breakdowns, fixed map transforms, label formatting, narrow layout, dark theme and single/pinned Malta tooltips. Image exports were checked for regional maps with insets and a pinned tooltip, paired country maps, bars and radar charts. Country and regional data identifiers were checked against the exact boundary identifiers, with no unmatched source region codes.
+
+## Layout update — 4 December 2026
+
+The housing adapter centres the mainland within the space between the left legend and a right-hand inset column. Azores, Madeira and the Canary Islands are stacked vertically, with clearance for the numerical-label toggle. This is a housing layout override of the pinned renderer's original top-left/bottom-row arrangement.
+
+The geographic scale is retained at desktop widths. Narrow regional panels fit the mainland into the space remaining beside the inset column. Numerical labels, Malta's pointer target, clipping and SVG/PNG exports use the updated positions. All 29 indicators, paired maps, mobile layout, dark theme, pinning and image exports passed the existing browser checks. Boundaries, source data and colour scales are unchanged.

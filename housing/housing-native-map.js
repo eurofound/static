@@ -55,6 +55,44 @@ function housingNumericalLabels(svg, rendered, tokens) {
 }
 
 
+
+// Centre the mainland between the left legend and any right-hand inset column.
+// Retain the renderer's geography scale unless a narrow panel needs a smaller fit.
+function housingCentreMap(svg, rendered, width) {
+  const fit=rendered.layout, [x0,y0,x1,y1]=fit.projectedBounds, padding=8, gap=12;
+  const oldScale=fit.scale, oldTranslate=[...fit.translate];
+  const sidebarWidth=fit.insets.length?Math.max(...fit.insets.map(p=>p.width)):0;
+  const mapLeft=fit.legendWidth+padding, mapRight=width-padding-(sidebarWidth?sidebarWidth+gap:0);
+  const scale=Math.min(oldScale,(mapRight-mapLeft)/(x1-x0));
+  fit.scale=scale;fit.mapLeft=mapLeft;fit.mapWidth=mapRight-mapLeft;
+  fit.translate=[mapLeft+(fit.mapWidth-(x1-x0)*scale)/2-x0*scale,2-y0*scale];
+  fit.mainHeight=Math.max(200,Math.ceil((y1-y0)*scale+2*padding));
+  const main=rendered.marks.find(({mark})=>!mark.dataset.inset)?.mark.parentNode;
+  if(main){
+    main.setAttribute('transform',`translate(${fit.translate[0]},${fit.translate[1]}) scale(${scale})`);
+    const clipId=main.parentNode.getAttribute('clip-path').slice(5,-1);
+    const clip=svg.querySelector('#'+clipId+' rect');
+    for(const [key,value]of Object.entries({x:mapLeft,width:fit.mapWidth,height:fit.mainHeight}))clip.setAttribute(key,value);
+    const target=main.parentNode.querySelector('[data-malta-target]');
+    if(target){
+      for(const [i,key]of ['cx','cy'].entries())target.setAttribute(key,fit.translate[i]+(Number(target.getAttribute(key))-oldTranslate[i])*scale/oldScale);
+      for(const key of ['rx','ry'])target.setAttribute(key,Math.max(12,Number(target.getAttribute(key))*scale/oldScale));
+    }
+  }
+  // Leave the top-right numerical-label toggle clear of the first inset.
+  let bottom=48;
+  for(const panel of fit.insets){
+    const left=width-padding-panel.width, top=bottom, dx=left-panel.left, dy=top-panel.top;
+    svg.querySelector('[data-map-inset="'+panel.id+'"]').setAttribute('transform',`translate(${dx},${dy})`);
+    panel.left=left;panel.top=top;panel.translate=[panel.translate[0]+dx,panel.translate[1]+dy];
+    bottom+=panel.height+4;
+  }
+  fit.width=width;fit.height=Math.max(fit.mainHeight,fit.insets.length?bottom+4:0);
+  rendered.height=fit.height;
+  svg.setAttribute('width',width);svg.setAttribute('height',fit.height);
+  svg.setAttribute('viewBox',`0 0 ${width} ${fit.height}`);svg.style.width=width+'px';
+}
+
 function housingNativeMap(host, options, tokens, exporting=false) {
   const api=state.mapViewMode==='nuts'?housingRegionalMap:housingCountryMap;
   const ns='http://www.w3.org/2000/svg', width=exporting?options.chart.width:host.clientWidth;
@@ -72,6 +110,7 @@ function housingNativeMap(host, options, tokens, exporting=false) {
   const sub=document.createElement('p');sub.className='housing-map-subtitle';sub.textContent=options.subtitle.text;
   const svg=document.createElementNS(ns,'svg');host.append(heading,sub,svg);
   const rendered=api.draw(svg,data,{...mapOptions,height,title:options.title.text+'. '+sub.textContent,interactive:!exporting});
+  housingCentreMap(svg,rendered,width);
   rendered.marks.forEach(({mark})=>mark.querySelectorAll('title').forEach(t=>t.remove()));
   const labels=housingNumericalLabels(svg,rendered,tokens);
   labels.layer.setAttribute('display',housingMapLabelsVisible?'inline':'none');
