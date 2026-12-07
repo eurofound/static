@@ -11,7 +11,7 @@
       var theme = params.get('theme');
       root.dataset.theme = theme === 'light' || theme === 'dark' ? theme :
         (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-      root.lang = EF_LANGUAGES.includes(params.get('lang')) ? params.get('lang') : 'en';
+      root.lang = 'en'; // The locale loader sets this only after a pack has passed validation.
       if (window.parent !== window) root.dataset.embedded = '';
     })();
   </script>
@@ -24,19 +24,19 @@
   <script defer src="https://cdn.jsdelivr.net/npm/highcharts@12.4.0/modules/exporting.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/highcharts@12.4.0/modules/accessibility.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
-  <script defer src="./ejm-embed.js?v=20261118-motion270"></script>
+
 </head>
 <body class="ef-embed">
 
 
 <main>
 <div id="status" class="ef-notice" role="status" aria-live="polite"></div>
-<button id="retry" class="ef-button" hidden>Try again</button>
+<button id="retry" class="ef-button" hidden data-i18n="control.retry">Try again</button>
 <div id="controls" hidden>
   <!-- LEFT -->
   <div class="control-sidebar">
     <div class="country-control">
-      <label class="ef-label" for="flagBtn">Select country</label>
+      <label class="ef-label" for="flagBtn" data-i18n="control.country">Select country</label>
       <!-- visible flag dropdown -->
       <div id="countryUI" class="flag-select"></div>
       <!-- hidden native select kept for existing logic -->
@@ -44,17 +44,17 @@
     </div>
 
     <fieldset>
-      <legend class="ef-label">Year</legend>
+      <legend class="ef-label" data-i18n="control.year">Year</legend>
       <div id="yearPills" class="pill-row"></div>
     </fieldset>
 
     <fieldset>
-      <legend class="ef-label">Filter by</legend>
+      <legend class="ef-label" data-i18n="control.filter">Filter by</legend>
       <div id="filterList" class="radio-list"></div>
     </fieldset>
 
     <fieldset>
-      <legend class="ef-label">Job quality criterion</legend>
+      <legend class="ef-label" data-i18n="control.criterion">Job quality criterion</legend>
       <div id="critList" class="radio-list"></div>
     </fieldset>
   </div>
@@ -70,15 +70,15 @@
       <div id="metricPills" class="pill-row"></div>
 
       <!-- toggles only visible for Total employment -->
-      <div id="chartToggles" class="chart-toggles hidden" aria-label="Chart view">
-        <button id="btnBar" class="ef-button tbtn active" aria-pressed="true" type="button" title="Bar chart" aria-label="Bar chart">
+      <div data-i18n-aria="control.chartView" id="chartToggles" class="chart-toggles hidden" aria-label="Chart view">
+        <button data-i18n-title="control.bar" data-i18n-aria="control.bar" id="btnBar" class="ef-button tbtn active" aria-pressed="true" type="button" title="Bar chart" aria-label="Bar chart">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
             <rect x="3"  y="10" width="4" height="10" rx="1"></rect>
             <rect x="10" y="6"  width="4" height="14" rx="1"></rect>
             <rect x="17" y="3"  width="4" height="17" rx="1"></rect>
           </svg>
         </button>
-        <button id="btnRadar" class="ef-button tbtn" aria-pressed="false" type="button" title="Radar chart" aria-label="Radar chart">
+        <button data-i18n-title="control.radar" data-i18n-aria="control.radar" id="btnRadar" class="ef-button tbtn" aria-pressed="false" type="button" title="Radar chart" aria-label="Radar chart">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
             <polygon points="12,3 20,8 17,19 7,19 4,8" fill="none" stroke="currentColor" stroke-width="1.5"></polygon>
             <circle cx="12" cy="12" r="2"></circle>
@@ -93,5 +93,10 @@
 </div>
 
 </main>
+<script id="ef-chart-labels" type="application/json">{"control.country": "Select country", "control.year": "Year", "control.filter": "Filter by", "control.criterion": "Job quality criterion", "control.retry": "Try again", "control.chartView": "Chart view", "control.bar": "Bar chart", "control.radar": "Radar chart", "country.eu": "European Union", "axis.quintile": "Quintile", "tooltip.jobs": "jobs", "tooltip.quintile": "{0} quintile", "a11y.description": "{0}. Filter: {1}. Values are numbers of jobs.", "a11y.unpin": "Unpin tooltip", "a11y.unpinPoint": "Unpin {0}, {1}, {2} tooltip", "a11y.chart": "{0}. Interactive chart.", "a11y.interactive": "Interactive chart", "a11y.end": "End of interactive chart.", "a11y.legend": "Toggle series visibility, {0}", "a11y.legendItem": "Show {0}", "a11y.series": "{0}, {1} values.", "a11y.point": "{0}, {1}: {2} jobs.", "a11y.missing": "No data", "error.selection": "No data for this selection. Choose another country, year or filter.", "error.loading": "Data is still loading", "error.format": "No {0} export", "error.emptyExport": "Nothing to export in the current view", "error.image": "Could not render the image export", "error.logo": "Could not load the Eurofound export logo", "error.png": "Could not build the PNG", "error.libraries": "The dashboard could not load its chart libraries. Check your connection and try again.", "error.data": "The EJM data could not be loaded. Check your connection and try again.", "error.display": "The EJM data could not be displayed. Please try again later.", "metric.employment-change": "Employment change", "metric.employment-level": "Employment level", "metric.total-employment": "Total employment", "criterion.job-wage": "Job-wage", "criterion.education": "Education", "criterion.broad-job-quality": "Broad job quality", "filter.all": "All", "filter.age": "Age", "filter.sector": "Sector", "filter.gender": "Gender", "filter.contractual-status": "Contractual status", "filter.employment-status": "Employment status", "filter.working-hours": "Working hours", "filter.core-non-core": "Core/non-core", "category.15-29": "15-29", "category.30-49": "30-49", "category.50-64": "50-64", "category.agric-extractive": "Agric/extractive", "category.construction": "Construction", "category.core": "Core", "category.employee": "Employee", "category.female": "Female", "category.full-time": "Full time", "category.male": "Male", "category.manuf-utils": "Manuf/utils", "category.noncore": "Noncore", "category.part-time": "Part time", "category.permanent": "Permanent", "category.private-services": "Private services", "category.public-services": "Public services", "category.self-employed": "Self-employed", "category.temporary": "Temporary", "quintile.low": "Low", "quintile.mid-low": "Mid-low", "quintile.mid": "Mid", "quintile.mid-high": "Mid-high", "quintile.high": "High", "panel.change.wage": "Employment change by job-wage quintile — {0} ({1})", "panel.change.education": "Employment change by education quintile — {0} ({1})", "panel.change.quality": "Employment change by broad job quality quintile — {0} ({1})", "panel.level.wage": "Employment level by job-wage quintile — {0} ({1})", "panel.level.education": "Employment level by education quintile — {0} ({1})", "panel.level.quality": "Employment level by broad job quality quintile — {0} ({1})", "panel.total.wage": "Total employment by job-wage quintile — {0} ({1})", "panel.total.education": "Total employment by education quintile — {0} ({1})", "panel.total.quality": "Total employment by broad job quality quintile — {0} ({1})"}</script>
+<script id="ef-chart-translations" type="application/json">{"version":1,"sourceHash":"3a1e9c9a756b7b9c97414649bad4bd95aa091b977df327df6311041a4d868a16","languages":{"bg":{"path":"./locales/c5d07e9651b91b6a215ea01881e3cb936f66dbbb2e6e42d821b2bc8ace149fb4.json","sha256":"c5d07e9651b91b6a215ea01881e3cb936f66dbbb2e6e42d821b2bc8ace149fb4","size":5363},"cs":{"path":"./locales/27d5b2839b33a0151a1a4e72858fd204fe0a30ca365ad188d08f7b0dab4d9e1c.json","sha256":"27d5b2839b33a0151a1a4e72858fd204fe0a30ca365ad188d08f7b0dab4d9e1c","size":3903},"da":{"path":"./locales/532e5911e2371c1c4fbac247bd79065b7ecbb8ae3ad51e74331438b7876a2c5b.json","sha256":"532e5911e2371c1c4fbac247bd79065b7ecbb8ae3ad51e74331438b7876a2c5b","size":3670},"de":{"path":"./locales/fbe0f9a06ff5d986b258b86053915c3b208310a1d3581123989b4fb401f7bd01.json","sha256":"fbe0f9a06ff5d986b258b86053915c3b208310a1d3581123989b4fb401f7bd01","size":3943},"el":{"path":"./locales/7d75a8d8517bd9633350b93ee0e2bd6ab7719a17cc3d23909376258d6c5309aa.json","sha256":"7d75a8d8517bd9633350b93ee0e2bd6ab7719a17cc3d23909376258d6c5309aa","size":5663},"es":{"path":"./locales/db7019c448a8737ab848b87f18ff19afa92b9fead88201e4efc232d200c76a89.json","sha256":"db7019c448a8737ab848b87f18ff19afa92b9fead88201e4efc232d200c76a89","size":3799},"et":{"path":"./locales/b2d436785cfa194d1c9c8f6455e79b32be1dc0a8581991dab4e63e67a8f274eb.json","sha256":"b2d436785cfa194d1c9c8f6455e79b32be1dc0a8581991dab4e63e67a8f274eb","size":3765},"fi":{"path":"./locales/dba0dcd4960487c45380ed28880c7ef47d46a44df09f756008f64bede492a28e.json","sha256":"dba0dcd4960487c45380ed28880c7ef47d46a44df09f756008f64bede492a28e","size":3778},"fr":{"path":"./locales/174f7252f4baa7307fe2a64d0a529056f06b861583c486b135dd8dbb105bd07e.json","sha256":"174f7252f4baa7307fe2a64d0a529056f06b861583c486b135dd8dbb105bd07e","size":3929},"ga":{"path":"./locales/b33193129f70885e96eeaebf4529e165e4433f4235510ed91b049ea756360ba7.json","sha256":"b33193129f70885e96eeaebf4529e165e4433f4235510ed91b049ea756360ba7","size":4012},"hr":{"path":"./locales/465a7b39f5ad8ec2f125c17c0110415ab39525d84c2f2d864a87702720fec57d.json","sha256":"465a7b39f5ad8ec2f125c17c0110415ab39525d84c2f2d864a87702720fec57d","size":3818},"hu":{"path":"./locales/6c89681b4cd4624479ac8c5c606bd80ee165bb500e598de0be91dc6523249f0f.json","sha256":"6c89681b4cd4624479ac8c5c606bd80ee165bb500e598de0be91dc6523249f0f","size":4006},"it":{"path":"./locales/974c1965483e193dc33b97eb03961d817de880285822132d207bf6bb3877e271.json","sha256":"974c1965483e193dc33b97eb03961d817de880285822132d207bf6bb3877e271","size":3871},"lt":{"path":"./locales/30a6d288c3a0364d1731dec94eeee5b5e409e8551e1228441ca02819632876dd.json","sha256":"30a6d288c3a0364d1731dec94eeee5b5e409e8551e1228441ca02819632876dd","size":3917},"lv":{"path":"./locales/9818ca6de9a300045349b9807541066a2f950e30f0032e795006917d6295369f.json","sha256":"9818ca6de9a300045349b9807541066a2f950e30f0032e795006917d6295369f","size":3875},"mt":{"path":"./locales/b867c13ecea03c463d9e35472bfad2e3a3c5c85da26f13b8a89f765fe021a6fc.json","sha256":"b867c13ecea03c463d9e35472bfad2e3a3c5c85da26f13b8a89f765fe021a6fc","size":3895},"nl":{"path":"./locales/92b8c7a5c1de141e0d2c11928d47c0c1f8dd582162dac3b9ae7c42a765dcf7ba.json","sha256":"92b8c7a5c1de141e0d2c11928d47c0c1f8dd582162dac3b9ae7c42a765dcf7ba","size":3798},"pl":{"path":"./locales/d51506f4754ad1fa62f689930dc23e92177eee2c66f6edcdd8578346b24808cd.json","sha256":"d51506f4754ad1fa62f689930dc23e92177eee2c66f6edcdd8578346b24808cd","size":3869},"pt":{"path":"./locales/6eeb7a0fc9ec8d30a6e27374eea68cd2d729961ad55f51b95c398a81c1aa9436.json","sha256":"6eeb7a0fc9ec8d30a6e27374eea68cd2d729961ad55f51b95c398a81c1aa9436","size":3913},"ro":{"path":"./locales/f09b8049f44a3c19d20b6dbc467fa95c41691fd179983b2952e119546898f48d.json","sha256":"f09b8049f44a3c19d20b6dbc467fa95c41691fd179983b2952e119546898f48d","size":4059},"sk":{"path":"./locales/eee3807c237c72ddc204ce15bf91cc81d972db60533b12bb861f92d21cc0a11b.json","sha256":"eee3807c237c72ddc204ce15bf91cc81d972db60533b12bb861f92d21cc0a11b","size":3957},"sl":{"path":"./locales/fca6e8568a7caccfc4875875941e66cc3fff071da8dc73fe6080e97c829e31df.json","sha256":"fca6e8568a7caccfc4875875941e66cc3fff071da8dc73fe6080e97c829e31df","size":3849},"sv":{"path":"./locales/9277866698c64d1b0ad10e5356a71bf20a7bfcbaa67f1ddf79552ead77601bd9.json","sha256":"9277866698c64d1b0ad10e5356a71bf20a7bfcbaa67f1ddf79552ead77601bd9","size":3699}}}</script>
+<script src="./ejm-i18n.js?v=20261207-i18n"></script>
+<script defer src="./ejm-embed.js?v=20261207-i18n"></script>
 </body>
 </html>
+
