@@ -6,7 +6,7 @@ English is in the single inert `ef-chart-labels` dictionary in `ejm_dashboard.ht
 
 `ejm-i18n.js` adapts the catalogue runtime to standalone static hosting. `?lang=nl`, `?lang=ga`, `?lang=de`, `?lang=pt` etc. load exactly one registered `locales/<sha256>.json` pack. English and unsupported languages make no locale request. The runtime verifies the English source hash, pack byte count, SHA-256, language, keys and placeholders. Missing/invalid packs fall back to English; stalled requests time out after six seconds. `<html lang>` reflects the displayed language. Portuguese uses `pt-PT` formatting. The runtime accepts no parent locale messages; host theme and export messages continue to use the existing dashboard bridge.
 
-The host website must explicitly forward its route language as `?lang=xx`. Do not infer it from browser preferences or referrers. Language loading does not edit URL parameters or chart selections. Initial country, filter, criterion, chart type, ordering, palette and animations remain unchanged.
+The host website must explicitly forward its route language as `?lang=xx`. Do not infer it from browser preferences or referrers. Language loading does not edit chart selections. The v2 embed separately restores and reports chart state as described in [EMBED_V2.md](EMBED_V2.md); its theme uses the website's dashboard palette.
 
 The chart's own panel headings, labels and sticky tooltips are translated in image exports. The CMS title and existing source/notes are not sent for translation. Data exports keep their original raw labels and numeric values; no localized value is parsed back into data.
 
