@@ -1,10 +1,12 @@
 /* Eurofound embed v2 (EF26035_embed.js). Published data omit country identifiers. No external chart or export service. */
-(() => {
+(async () => {
   'use strict';
+  const i18n=window.efChartI18n; await i18n.ready;
+  const L=i18n.label,msg=i18n.msg; i18n.localiseControls();
   const $ = (id) => document.getElementById(id);
   const stage = $('charts'), tooltip = $('tooltip'), root = document.querySelector('.chart-embed');
   const state = { mode: 'multiple', indicator: 'housing_barometer', hiddenGroups: new Set() };
-  const number = new Intl.NumberFormat(document.documentElement.lang,{minimumFractionDigits:1,maximumFractionDigits:2});
+  const number = new Intl.NumberFormat(i18n.locale,{minimumFractionDigits:1,maximumFractionDigits:2});
   let data, ready=false, lastWidth=0, resizeFrame=0;
   let morphFrame=0;
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -69,10 +71,10 @@
     const axisY=h-bottom,base=axisY-markHeight-rugGap;
     const pw=Math.max(1,w-left-right),ph=Math.max(1,base-top);
     const scale=axisScale(m),precision=Math.max(2,-Math.floor(Math.log10(scale.step)));
-    const axisNumber=new Intl.NumberFormat(document.documentElement.lang,{minimumFractionDigits:precision,maximumFractionDigits:precision});
+    const axisNumber=new Intl.NumberFormat(i18n.locale,{minimumFractionDigits:precision,maximumFractionDigits:precision});
     const sx=v=>left+v/100*pw, sy=v=>base-v/scale.max*ph;
-    let content=`<style>${SVG_CSS}</style><desc>Fitted density curves with 27 Member State scores per group. Dashed vertical lines show supplied EU27 averages; hover or focus for their values. Country ticks sit below the distributions. Use arrow keys on country ticks to inspect scores.</desc>`;
-    if(title)content+=`<text class="export-title" x="${left}" y="21">${esc(m.label)}</text>`;
+    let content=`<style>${SVG_CSS}</style><desc>${esc(L('Fitted density curves with 27 Member State scores per group. Dashed vertical lines show supplied EU27 averages; hover or focus for their values. Country ticks sit below the distributions. Use arrow keys on country ticks to inspect scores.'))}</desc>`;
+    if(title)content+=`<text class="export-title" x="${left}" y="21">${esc(L(m.label))}</text>`;
     content+=`<defs><clipPath id="${idPrefix}-${esc(m.key)}"><rect x="${left}" y="${top-2}" width="${pw+1}" height="${ph+3}"/></clipPath></defs>`;
     [0,25,50,75,100].forEach(v=>content+=`<line class="grid-line grid-vertical" x1="${sx(v)}" x2="${sx(v)}" y1="${top}" y2="${base}"/>`);
     for(let i=0;i<=Math.round(scale.max/scale.step);i++){
@@ -81,13 +83,13 @@
       if(showYAxis)content+=`<text class="axis-text axis-y-text" x="${left-7}" y="${yy+4}" text-anchor="end">${axisNumber.format(v)}</text>`;
     }
     [0,25,50,75,100].forEach(v=>content+=`<text class="axis-text axis-x-text" x="${sx(v)}" y="${axisY+21}" text-anchor="middle">${v}</text>`);
-    if(showYAxis&&showYTitle)content+=`<text class="axis-text axis-y-title" x="${left}" y="${top-9}">Density of Member States</text>`;
+    if(showYAxis&&showYTitle)content+=`<text class="axis-text axis-y-title" x="${left}" y="${top-9}">${esc(L('Density of Member States'))}</text>`;
     data.groups.forEach((g,gi)=>{
       if(!interactive&&state.hiddenGroups.has(g))return;
       const rows=samples.get(key(m.key,g));
       const line=curves.get(key(m.key,g)).map(([xx,yy],i)=>`${i?'L':'M'}${sx(xx).toFixed(3)},${sy(yy).toFixed(3)}`).join(' ');
       const mean=m.averages[g];
-      const meanAttributes=interactive?`class="mean-point" tabindex="${state.hiddenGroups.has(g)?-1:0}" role="button" aria-label="${esc(m.label)}, ${g} EU27 average, ${number.format(mean)} out of 100." data-metric="${m.key}" data-group="${g}" data-value="${mean}"`:'';
+      const meanAttributes=interactive?`class="mean-point" tabindex="${state.hiddenGroups.has(g)?-1:0}" role="button" aria-label="${esc(msg('{0}, {1} EU27 average, {2} out of 100.',L(m.label),L(g),number.format(mean)))}" data-metric="${m.key}" data-group="${g}" data-value="${mean}"`:'';
       content+=`<g class="group-${gi} series-layer${state.hiddenGroups.has(g)?' is-hidden':''}" data-series="${g}" aria-hidden="${state.hiddenGroups.has(g)}" clip-path="url(#${idPrefix}-${esc(m.key)})"><path class="curve-area" data-morph="area-${gi}" d="${line} L${sx(100)},${base} L${sx(0)},${base} Z"/><path class="curve-halo" data-morph="halo-${gi}" d="${line}"/><path class="curve-line" data-morph="line-${gi}" d="${line}"/><g ${meanAttributes}><line class="mean-halo" data-morph="mean-halo-${gi}" x1="${sx(mean)}" x2="${sx(mean)}" y1="${top}" y2="${base}"/><line class="mean-line" data-morph="mean-${gi}" x1="${sx(mean)}" x2="${sx(mean)}" y1="${top}" y2="${base}"/>${interactive?`<rect class="mean-hit" data-morph="mean-hit-${gi}" x="${sx(mean)-6}" y="${top}" width="12" height="${ph}"/>`:''}</g></g>`;
     });
     data.groups.forEach((g,gi)=>{
@@ -96,14 +98,14 @@
       content+=`<g class="group-${gi} series-layer${state.hiddenGroups.has(g)?' is-hidden':''}" data-series="${g}" aria-hidden="${state.hiddenGroups.has(g)}">`;
       rows.forEach((r,i)=>{
         const xx=sx(r[m.key]), yy=axisY;
-        const a=interactive?`class="rug-point" tabindex="${i===0&&!state.hiddenGroups.has(g)?0:-1}" role="button" aria-label="${g}, Member State score, ${number.format(r[m.key])} out of 100." aria-describedby="keyboard-help" data-metric="${m.key}" data-group="${g}" data-index="${i}" data-value="${r[m.key]}"`:'';
+        const a=interactive?`class="rug-point" tabindex="${i===0&&!state.hiddenGroups.has(g)?0:-1}" role="button" aria-label="${esc(msg('{0}, Member State score, {1} out of 100.',L(g),number.format(r[m.key])))}" aria-describedby="keyboard-help" data-metric="${m.key}" data-group="${g}" data-index="${i}" data-value="${r[m.key]}"`:'';
         content+=`<g ${a} data-morph="rug-${gi}-${r.sample_id}" transform="translate(${xx},0)"><line class="rug-halo" x1="0" x2="0" y1="${yy}" y2="${yy-markHeight}"/><line class="rug-line" x1="0" x2="0" y1="${yy}" y2="${yy-markHeight}"/>`;
         if(interactive)content+=`<rect class="rug-focus" x="-4" y="${yy-markHeight-3}" width="8" height="${markHeight+6}" rx="2"/><rect x="-4" y="${yy-markHeight-3}" width="8" height="${markHeight+6}" fill="transparent"/>`;
         content+='</g>';
       });content+='</g>';
     });
     content+=`<line class="axis-line" x1="${left}" x2="${w-right}" y1="${axisY}" y2="${axisY}"/>`;
-    return `<svg class="density-chart${largeXLabels?' is-single':''}" xmlns="http://www.w3.org/2000/svg" x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" data-y-max="${scale.max}" data-y-step="${scale.step}" role="group" aria-label="${esc(m.label)} distribution and country scores">${content}</svg>`;
+    return `<svg class="density-chart${largeXLabels?' is-single':''}" xmlns="http://www.w3.org/2000/svg" x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" data-y-max="${scale.max}" data-y-step="${scale.step}" role="group" aria-label="${esc(msg('{0} distribution and country scores',L(m.label)))}">${content}</svg>`;
   }
 
   const visibleMeasures=()=>state.mode==='multiple'?data.measures:data.measures.filter(m=>m.key===state.indicator);
@@ -146,7 +148,7 @@
     stage.querySelector('.chart-empty')?.remove();
     if(!visibleGroups().length){
       const empty=document.createElement('p');empty.className='chart-empty';
-      empty.textContent='Select a group above to display the distributions.';stage.append(empty);
+      empty.textContent=L('Select a group above to display the distributions.');stage.append(empty);
     }
   }
   function render({animate=false,forceMotion=false}={}) {
@@ -155,8 +157,8 @@
     const previous=animate&&(!reducedMotion.matches||forceMotion)?captureGeometry():null;
     closeTooltip(true);
     stage.dataset.mode=state.mode;
-    stage.setAttribute('aria-label',state.mode==='multiple'?'Four housing indicators':'Selected housing indicator');
-    stage.innerHTML=visibleMeasures().map(m=>`<figure class="chart-panel" data-indicator="${m.key}"><h2>${esc(m.label)}</h2><div class="chart-surface"></div></figure>`).join('');
+    stage.setAttribute('aria-label',L(state.mode==='multiple'?'Four housing indicators':'Selected housing indicator'));
+    stage.innerHTML=visibleMeasures().map(m=>`<figure class="chart-panel" data-indicator="${m.key}"><h2>${esc(L(m.label))}</h2><div class="chart-surface"></div></figure>`).join('');
     [...stage.children].forEach((panel,i)=>{
       const surface=panel.querySelector('.chart-surface'), rect=surface.getBoundingClientRect();
       const showYAxis=state.mode==='single'||matchMedia('(max-width: 580px)').matches||i%2===0;
@@ -182,7 +184,7 @@
       layers.forEach(layer=>layer.style.removeProperty('transition'));
       requestAnimationFrame(()=>layers.forEach(layer=>{layer.style.removeProperty('opacity');layer.style.removeProperty('visibility');}));
     }
-    $('status').textContent=visibleGroups().length?`Showing ${data.groupLabel.toLowerCase()}: ${visibleGroups().join(', ')}.`:'No groups selected. Select a group in the legend to display it.';
+    $('status').textContent=visibleGroups().length?msg('Showing {0}: {1}.',L(data.groupLabel),visibleGroups().map(L).join(', ')):L('No groups selected. Select a group in the legend to display it.');
     reportView();
   }
   document.querySelectorAll('.legend-item').forEach(button=>button.addEventListener('click',()=>toggleGroup(button.dataset.income)));
@@ -192,11 +194,11 @@
     const metric=data.measures.find(m=>m.key===mark.dataset.metric),group=mark.dataset.group;
     const isMean=mark.classList.contains('mean-point');
     if(isMean){
-      tooltip.innerHTML=`<div class="tooltip-heading">${esc(metric.label)}</div><table class="tooltip-table"><tbody><tr class="tooltip-income-row group-${data.groups.indexOf(group)}"><th scope="row">${esc(group)} · EU27 average</th><td>${number.format(Number(mark.dataset.value))}</td></tr></tbody></table>`;
+      tooltip.innerHTML=`<div class="tooltip-heading">${esc(L(metric.label))}</div><table class="tooltip-table"><tbody><tr class="tooltip-income-row group-${data.groups.indexOf(group)}"><th scope="row">${esc(msg('{0} · EU27 average',L(group)))}</th><td>${number.format(Number(mark.dataset.value))}</td></tr></tbody></table>`;
     }else{
       const rows=samples.get(key(metric.key,group)),selected=rows[Number(mark.dataset.index)],svg=mark.closest('svg'),span=Math.max(1,svg.getBoundingClientRect().width-59);
       const nearby=visibleGroups().flatMap(g=>samples.get(key(metric.key,g))).filter(r=>Math.abs(r[metric.key]-selected[metric.key])*span/100<=3).sort((a,b)=>a[metric.key]-b[metric.key]||data.groups.indexOf(a.group)-data.groups.indexOf(b.group));
-      tooltip.innerHTML=`<div class="tooltip-heading">${esc(metric.label)}</div><table class="tooltip-table"><caption class="sr-only">Scores out of 100; country identities withheld</caption><tbody>${nearby.map(r=>`<tr class="tooltip-income-row group-${data.groups.indexOf(r.group)}"><th scope="row">${esc(r.group)}</th><td>${number.format(r[metric.key])}</td></tr>`).join('')}</tbody></table>`;
+      tooltip.innerHTML=`<div class="tooltip-heading">${esc(L(metric.label))}</div><table class="tooltip-table"><caption class="sr-only">${esc(L('Scores out of 100; country identities withheld'))}</caption><tbody>${nearby.map(r=>`<tr class="tooltip-income-row group-${data.groups.indexOf(r.group)}"><th scope="row">${esc(L(r.group))}</th><td>${number.format(r[metric.key])}</td></tr>`).join('')}</tbody></table>`;
     }
     tooltip.hidden=false;
     const anchor=mark.getBoundingClientRect(),outer=root.getBoundingClientRect(),box=tooltip.getBoundingClientRect();
@@ -229,20 +231,20 @@
     $('multiple-view').setAttribute('aria-pressed',String(mode==='multiple'));
     $('indicator-control').hidden=mode!=='single';
     render();
-    $('status').textContent=mode==='multiple'?'Showing all four indicators.':`Showing ${data.measures.find(m=>m.key===state.indicator).label}.`;
+    $('status').textContent=mode==='multiple'?L('Showing all four indicators.'):msg('Showing {0}.',L(data.measures.find(m=>m.key===state.indicator).label));
     reportView();
   }
   $('single-view').addEventListener('click',()=>changeMode('single'));
   $('multiple-view').addEventListener('click',()=>changeMode('multiple'));
   function updateIndicatorLabel() {
-    const label=data.measures.find(m=>m.key===state.indicator).label;
+    const label=L(data.measures.find(m=>m.key===state.indicator).label);
     $('indicator-value').textContent=label;
-    $('indicator').title=`Selected - ${label}`;
+    $('indicator').title=msg('Selected - {0}',label);
   }
   function selectIndicator(value) {
     if(!ready||state.indicator===value)return;
     state.indicator=value;$('indicator').value=value;updateIndicatorLabel();render({animate:true,forceMotion:true});
-    $('status').textContent=`Showing ${data.measures.find(m=>m.key===state.indicator).label}.`;
+    $('status').textContent=msg('Showing {0}.',L(data.measures.find(m=>m.key===state.indicator).label));
     reportView();
   }
   function stepIndicator(direction) {
@@ -261,11 +263,11 @@
     const width=900,height=multiple?520:450,legendHeight=36,cols=multiple?2:1,gap=multiple?16:0;
     const cellWidth=(width-gap*(cols-1))/cols,cellHeight=(height-legendHeight)/Math.ceil(measures.length/cols);
     const {fontText}=EFEmbed.readTokens(),labelFont=`14px ${fontText}`;
-    let x=0,legend=`<text class="export-legend" x="0" y="20">${esc(data.groupLabel)}</text>`;
-    x+=EFEmbed.textWidth(data.groupLabel,labelFont)+16;
+    let x=0,legend=`<text class="export-legend" x="0" y="20">${esc(L(data.groupLabel))}</text>`;
+    x+=EFEmbed.textWidth(L(data.groupLabel),labelFont)+16;
     groups.forEach(g=>{
-      legend+=`<g class="group-${data.groups.indexOf(g)}"><line class="export-swatch" x1="${x}" x2="${x+24}" y1="15" y2="15"/><text class="export-legend" x="${x+30}" y="20">${esc(g)}</text></g>`;
-      x+=30+EFEmbed.textWidth(g,labelFont)+20;
+      legend+=`<g class="group-${data.groups.indexOf(g)}"><line class="export-swatch" x1="${x}" x2="${x+24}" y1="15" y2="15"/><text class="export-legend" x="${x+30}" y="20">${esc(L(g))}</text></g>`;
+      x+=30+EFEmbed.textWidth(L(g),labelFont)+20;
     });
     const panels=measures.map((m,i)=>chartSvg(m,cellWidth,cellHeight,{interactive:false,x:(i%cols)*(cellWidth+gap),y:legendHeight+Math.floor(i/cols)*cellHeight,title:true,showYAxis:cols===1||i%cols===0,showYTitle:i===0,largeXLabels:!multiple,idPrefix:'export-plot'})).join('');
     return {markup:`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${legend}${panels}</svg>`,width,height};
@@ -314,16 +316,17 @@
 
   fetch(document.body.dataset.source).then(response=>{if(!response.ok)throw Error('The chart data could not be loaded.');return response.json();}).then(async input=>{
     prepare(input);data=input;
-    $('indicator').innerHTML=data.measures.map(m=>`<option value="${m.key}">${esc(m.label)}</option>`).join('');
+    $('indicator').innerHTML=data.measures.map(m=>`<option value="${m.key}">${esc(L(m.label))}</option>`).join('');
     readView();updateIndicatorLabel();
     await document.fonts.ready;
     render();ready=true;
     ['single-view','multiple-view','indicator','indicator-previous','indicator-next'].forEach(id=>$(id).disabled=false);
     document.querySelectorAll('.legend-item').forEach(button=>button.disabled=false);
-    $('status').className='sr-only';$('status').textContent=`${state.mode==='multiple'?'Four charts':'One chart'} loaded. Each group contains 27 Member State scores.`;
+    $('status').className='sr-only';$('status').textContent=msg('{0} loaded. Each group contains 27 Member State scores.',L(state.mode==='multiple'?'Four charts':'One chart'));
     reportView();EFEmbed.markReady();
   }).catch(error=>{
-    $('status').className='ef-notice ef-notice--danger loading-message';$('status').textContent=`${error.message} Please reload the page.`;
+    $('status').className='ef-notice ef-notice--danger loading-message';$('status').textContent=msg('{0} Please reload the page.',L(error.message));
     stage.setAttribute('aria-busy','false');EFEmbed.postHeight(true);
   });
 })();
+

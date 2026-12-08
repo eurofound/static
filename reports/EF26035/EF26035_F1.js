@@ -1,10 +1,12 @@
 /* Eurofound embed v2 (EF26035_embed.js). Supplied Eurostat observations; no chart or export service. */
-(() => {
+(async () => {
   'use strict';
+  const i18n=window.efChartI18n; await i18n.ready;
+  const L=i18n.label, msg=i18n.msg; i18n.localiseControls();
   const $ = id => document.getElementById(id);
   const stage = $('charts'), tooltip = $('tooltip'), root = document.querySelector('.chart-embed');
   const state = { mode:document.body.dataset.single?'combined':'split', hidden:new Set() };
-  const number = new Intl.NumberFormat('en',{minimumFractionDigits:1,maximumFractionDigits:1});
+  const number = new Intl.NumberFormat(i18n.locale,{minimumFractionDigits:1,maximumFractionDigits:1});
   const esc = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
   let data, ready=false, lastWidth=0, resizeFrame=0, animationFrame=0;
 
@@ -28,7 +30,7 @@
     .export-swatch{stroke:var(--series);stroke-width:2.5;stroke-linecap:round}
   `;
   const visible = () => data.measures.filter(m=>!state.hidden.has(m.key));
-  const legendLabel = m => m.key==='unable_to_keep_home_warm'?'Inability to keep house adequately warm':m.label;
+  const legendLabel = m => L(m.key==='unable_to_keep_home_warm'?'Inability to keep house adequately warm':m.label);
   function validate(input) {
     if(![1,2].includes(input.measures?.length)||input.records?.length!==input.measures.length*12||!['Percentage','Index (2025 = 100)'].includes(input.unit))throw Error('The chart data are incomplete.');
     if(new Set(input.records.map(r=>r.indicator+':'+r.year)).size!==input.measures.length*12)throw Error('The chart data contain duplicate observations.');
@@ -40,7 +42,7 @@
   }
   const scaleMin = () => data.axis?.min ?? 0;
   const suffix = () => data.valueSuffix ?? '%';
-  const valueText = value => new Intl.NumberFormat('en',{minimumFractionDigits:1,maximumFractionDigits:data.precision??1}).format(value)+suffix();
+  const valueText = value => new Intl.NumberFormat(i18n.locale,{minimumFractionDigits:1,maximumFractionDigits:data.precision??1}).format(value)+suffix();
   function scaleMax() {
     if(data.axis) return data.axis.max;
     const selected=visible();
@@ -61,7 +63,7 @@
   }
   function chartSvg(w,h,{interactive=true,exportId='screen'}={}) {
     const places=layout(w,h,interactive&&matchMedia('(max-width:580px)').matches),max=scaleMax(),combined=state.mode==='combined';
-    let svg=`<svg xmlns="http://www.w3.org/2000/svg" class="time-chart ${combined?'combined':''}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="group" aria-label="${esc(data.title)}"><style>${SVG_CSS}</style><desc>${esc(data.description)}</desc><defs>`;
+    let svg=`<svg xmlns="http://www.w3.org/2000/svg" class="time-chart ${combined?'combined':''}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="group" aria-label="${esc(L(data.title))}"><style>${SVG_CSS}</style><desc>${esc(L(data.description))}</desc><defs>`;
     data.measures.forEach((m,i)=>svg+=`<linearGradient id="${exportId}-gradient-${i}" x1="0" x2="0" y1="0" y2="1" class="series-${i}"><stop offset="0%" stop-color="var(--series)" stop-opacity=".2"/><stop offset="100%" stop-color="var(--series)" stop-opacity=".01"/></linearGradient>`);
     svg+='</defs>';
     places.forEach((p,i)=>{
@@ -74,7 +76,7 @@
         const shown=year%2===0,xx=p.sx(year);
         svg+=`<g data-morph="x-tick-${i}-${year}" opacity="${shown?1:0}"><line class="grid-line" data-morph="x-grid-${i}-${year}" x1="${xx}" x2="${xx}" y1="${p.top}" y2="${p.bottom}"/><text class="axis-text axis-x-text" data-morph="x-label-${i}-${year}" x="${xx}" y="${p.bottom+24}" text-anchor="middle">${year}</text></g>`;
       }
-      svg+=`<line class="axis-line" data-morph="base-${i}" x1="${p.left}" x2="${p.right}" y1="${p.bottom}" y2="${p.bottom}"/><text class="axis-text" data-morph="unit-${i}" x="${p.left}" y="${p.top-14}" opacity="${p.showY?1:0}">${esc(data.unitLabel)}</text></g>`;
+      svg+=`<line class="axis-line" data-morph="base-${i}" x1="${p.left}" x2="${p.right}" y1="${p.bottom}" y2="${p.bottom}"/><text class="axis-text" data-morph="unit-${i}" x="${p.left}" y="${p.top-14}" opacity="${p.showY?1:0}">${esc(L(data.unitLabel))}</text></g>`;
     });
     if(data.axis?.reference!==undefined){const p=places[0],y=p.sy(data.axis.reference);svg+=`<line class="index-reference" x1="${p.left}" x2="${p.right}" y1="${y}" y2="${y}" stroke="var(--chart-label)" stroke-width="1" stroke-dasharray="4 4" opacity=".55" aria-hidden="true"/>`;}
     data.measures.forEach((m,i)=>{
@@ -95,7 +97,7 @@
         if(!measures.length)return;
         rows.get(data.measures[i].key).forEach((r,n)=>{
           const half=(p.right-p.left)/22,left=n===0?p.left:p.sx(r.year)-half,right=n===11?p.right:p.sx(r.year)+half;
-          const label=[r.year,...visible().map(m=>{const row=rows.get(m.key)[n];return `${legendLabel(m)}, ${data.unit==='Percentage'?number.format(row.value):valueText(row.value)} ${data.unit==='Percentage'?'percent':'index points'}${row.flag==='e'?', estimated':''}`;})].join('. ');
+          const label=[r.year,...visible().map(m=>{const row=rows.get(m.key)[n];return msg('{0}, {1} {2}{3}',legendLabel(m),data.unit==='Percentage'?number.format(row.value):valueText(row.value),L(data.unit==='Percentage'?'percent':'index points'),row.flag==='e'?L(', estimated'):'');})].join('. ');
           svg+=`<rect class="year-target" role="button" tabindex="${n===0?0:-1}" aria-label="${esc(label)}" aria-describedby="keyboard-help" data-panel="${i}" data-index="${n}" x="${left}" y="${p.top}" width="${right-left}" height="${p.bottom-p.top}"/>`;
         });
       });
@@ -125,7 +127,7 @@
     document.querySelectorAll('.legend-text').forEach((el,i)=>{el.textContent=legendLabel(data.measures[i]);});
     stage.innerHTML=chartSvg(w,h);
     stage.setAttribute('aria-busy','false');
-    if(!visible().length)stage.insertAdjacentHTML('beforeend','<p class="chart-empty">Select an indicator above to display the chart.</p>');
+    if(!visible().length)stage.insertAdjacentHTML('beforeend',`<p class="chart-empty">${esc(L('Select an indicator above to display the chart.'))}</p>`);
     if(previous?.size){
       const changes=[];
       stage.querySelectorAll('[data-morph]').forEach(el=>{
@@ -148,7 +150,7 @@
     }
   }
   function updateStatus() {
-    $('status').textContent=`${data.measures.length===1?'Single chart':state.mode==='combined'?'Combined chart':'Side-by-side charts'}. ${visible().length} of ${data.measures.length} indicators displayed.`;
+    $('status').textContent=msg('{0}. {1} of {2} indicators displayed.',L(data.measures.length===1?'Single chart':state.mode==='combined'?'Combined chart':'Side-by-side charts'),visible().length,data.measures.length);
   }
   function changeMode(mode) {
     if(!ready||state.mode===mode)return;
@@ -169,12 +171,12 @@
   function showTooltip(mark) {
     const index=Number(mark.dataset.index),panel=Number(mark.dataset.panel),year=2014+index;
     const selected=visible(),barMaximum=30;
-    tooltip.innerHTML=`<div class="tooltip-heading">${year}</div><div class="tooltip-geography">European Union (EU27)</div><div class="tooltip-items" data-scale-max="${barMaximum}">${selected.map(m=>{
+    tooltip.innerHTML=`<div class="tooltip-heading">${year}</div><div class="tooltip-geography">${esc(L('European Union (EU27)'))}</div><div class="tooltip-items" data-scale-max="${barMaximum}">${selected.map(m=>{
       const r=rows.get(m.key)[index],i=data.measures.indexOf(m);
       const width=Math.min(100,Math.max(0,r.value/barMaximum*100));
-      return `<div class="tooltip-item series-${i}" data-indicator="${m.key}" data-value="${r.value}" style="--bar-size:${width.toFixed(4)}%"><div class="tooltip-item-name">${esc(legendLabel(m))}</div><div class="tooltip-bar"><div class="tooltip-track"><span class="tooltip-fill" aria-hidden="true"></span><span class="tooltip-item-value">${number.format(r.value)}%</span></div></div>${r.flag==='e'?'<span class="estimate">Estimated</span>':''}</div>`;
+      return `<div class="tooltip-item series-${i}" data-indicator="${m.key}" data-value="${r.value}" style="--bar-size:${width.toFixed(4)}%"><div class="tooltip-item-name">${esc(legendLabel(m))}</div><div class="tooltip-bar"><div class="tooltip-track"><span class="tooltip-fill" aria-hidden="true"></span><span class="tooltip-item-value">${number.format(r.value)}%</span></div></div>${r.flag==='e'?`<span class="estimate">${esc(L('Estimated'))}</span>`:''}</div>`;
     }).join('')}</div>`;
-    if(data.unit!=='Percentage'){const r=rows.get(selected[0].key)[index];tooltip.innerHTML=`<div class="tooltip-heading">${year}</div><div class="tooltip-geography">European Union (EU27)</div><div class="tooltip-item">${esc(selected[0].label)}<span class="tooltip-index-value">${valueText(r.value)}</span><div class="tooltip-index-unit">${esc(data.unit)}</div></div>`;}
+    if(data.unit!=='Percentage'){const r=rows.get(selected[0].key)[index];tooltip.innerHTML=`<div class="tooltip-heading">${year}</div><div class="tooltip-geography">${esc(L('European Union (EU27)'))}</div><div class="tooltip-item">${esc(L(selected[0].label))}<span class="tooltip-index-value">${valueText(r.value)}</span><div class="tooltip-index-unit">${esc(L(data.unit))}</div></div>`;}
     tooltip.hidden=false;
     const p=layout(stage.clientWidth,stage.clientHeight)[panel],base=root.getBoundingClientRect(),rect=stage.getBoundingClientRect();
     const x=rect.left-base.left+p.sx(year),y=rect.top-base.top+Math.min(...selected.map(m=>p.sy(rows.get(m.key)[index].value)));
@@ -255,6 +257,7 @@
     document.querySelectorAll('button').forEach(b=>b.disabled=false);
     $('status').className='sr-only';updateStatus();reportView();EFEmbed.markReady();
   }).catch(error=>{
-    $('status').className='ef-notice ef-notice--danger loading-message';$('status').textContent=`${error.message} Please reload the page.`;stage.setAttribute('aria-busy','false');EFEmbed.postHeight(true);
+    $('status').className='ef-notice ef-notice--danger loading-message';$('status').textContent=msg('{0} Please reload the page.',L(error.message));stage.setAttribute('aria-busy','false');EFEmbed.postHeight(true);
   });
 })();
+

@@ -7,6 +7,7 @@
 (() => {
   'use strict';
   const EF_SOURCE = 'ef-embed';
+  const L=text=>window.efChartI18n.label(text), msg=(text,...args)=>window.efChartI18n.msg(text,...args);
   const API = 'https://www.eurofound.europa.eu/api/embed/v2';
   const root = document.documentElement;
   const isEmbedded = window.parent !== window;
@@ -68,10 +69,10 @@
         event.origin === 'null' ? '*' : event.origin,
       );
       try {
-        if (!ready) throw new Error('Data is still loading');
-        if (!data.visual && !config.exports.includes(data.format)) throw new Error(`No ${data.format} export`);
+        if (!ready) throw new Error(L('Data is still loading'));
+        if (!data.visual && !config.exports.includes(data.format)) throw new Error(msg('No {0} export',data.format));
         const file = await config.buildExport(data.format, data.visual);
-        if (!file) throw new Error('Nothing to export in the current view');
+        if (!file) throw new Error(L('Nothing to export in the current view'));
         reply({ type: 'export-result', ...file });
       } catch (error) {
         reply({ type: 'export-error', message: error.message });
@@ -145,7 +146,7 @@
   function loadFonts() {
     fontsPromise ??= Promise.all(FONTS.map(async ([family, style, file, weight, fontStyle]) => {
       const response = await fetch(`${API}/fonts/${file}`);
-      if (!response.ok) throw new Error(`Could not load the font ${file}`);
+      if (!response.ok) throw new Error(msg('Could not load the font {0}',file));
       const bytes = await response.arrayBuffer();
       const dataUrl = await new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -164,7 +165,7 @@
       script.integrity = integrity;
       script.crossOrigin = 'anonymous';
       script.onload = resolve;
-      script.onerror = () => reject(new Error('Could not load the PDF library'));
+      script.onerror = () => reject(new Error(L('Could not load the PDF library')));
       document.head.append(script);
     });
   }
@@ -223,7 +224,7 @@
       canvas.width = width * 2;
       canvas.height = height * 2;
       canvas.getContext('2d').drawImage(image, 0, 0, width * 2, height * 2);
-      return await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not create the image'))), 'image/png'));
+      return await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(L('Could not create the image')))), 'image/png'));
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -246,7 +247,7 @@
    * then the computed styles are written onto the elements before conversion.
    */
   async function exportSvg(markup, { width, height, format, filename }) {
-    if (format !== 'png' && format !== 'pdf') throw new Error(`No ${format} export`);
+    if (format !== 'png' && format !== 'pdf') throw new Error(msg('No {0} export',format));
     const host = document.createElement('div');
     host.dataset.theme = 'light';
     host.setAttribute('aria-hidden', 'true');
@@ -300,3 +301,4 @@
     viewParams,
   };
 })();
+
