@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>European Pillar of Social Rights — Interactive Explorer</title>
+<meta name="description" content="Explore the 20 principles of the European Pillar of Social Rights in an interactive, accessible wheel.">
+<meta name="color-scheme" content="light dark">
+<script>
+  // The languages this embed is translated into, English first. epsr-embed.js announces them.
+  var EF_LANGUAGES = ['en'];
+  // Before first paint: the theme (?theme= from the site, else the OS), the language
+  // (?lang= if available, else English), and whether the page is framed.
+  (function () {
+    var root = document.documentElement;
+    var params = new URLSearchParams(location.search);
+    var t = params.get('theme');
+    if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    root.dataset.theme = t;
+    document.querySelector('meta[name="color-scheme"]').content = t;
+    var lang = params.get('lang');
+    root.lang = EF_LANGUAGES.indexOf(lang) >= 0 ? lang : 'en';
+    if (window.parent !== window) root.dataset.embedded = '';
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
+<link rel="stylesheet" href="https://www.eurofound.europa.eu/api/embed/v2/theme.css">
+<style>
+/* Explorer colours, unchanged from the standalone version. Light values are repeated on
+   [data-theme="light"] so the light-theme export container resolves them inside a dark page. */
+:root,[data-theme="light"]{
+  --bg:#f6f7fb; --pane:#ffffff; --surface-2:#f1f3f8; --ink:#1d2433; --ink-2:#4a5468; --ink-3:#6b7489;
+  --line:#e3e6ee; --hub-title-a:#1565a6; --hub-title-b:#3aa9a3;
+  /* Chapter I – teal */
+  --c1:#5cc6bf; --c1-soft:#bfe7e3; --c1-tint:#e8f6f5; --c1-ink:#0b6660;
+  /* Chapter II – amber */
+  --c2:#fbb52e; --c2-soft:#fddb9c; --c2-tint:#fff4e0; --c2-ink:#7f4b00;
+  /* Chapter III – pink */
+  --c3:#ef6f98; --c3-soft:#f8bfd1; --c3-tint:#fde9ef; --c3-ink:#a01f4c;
+  --icon-ink:#2a2f3d;
+  --pane-radius:20px; --shadow:0 1px 2px rgba(20,28,45,.06),0 8px 30px rgba(20,28,45,.07);
+  --focus:#1565a6;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+/* Dark values follow data-theme (set from ?theme=, the site's set-theme message, or the OS). */
+[data-theme="dark"]{
+  --bg:#11141c; --pane:#1a1f2b; --surface-2:#222836; --ink:#eef1f7; --ink-2:#c3c9d6; --ink-3:#9aa3b5; --line:#2e3545;
+  --hub-title-a:#6fb6f0; --hub-title-b:#6fd9d2;
+  --c1-soft:#2d6763; --c1-tint:#183634; --c1-ink:#8fe3dc;
+  --c2-soft:#7a5a1f; --c2-tint:#3a2d14; --c2-ink:#ffd48a;
+  --c3-soft:#7c3550; --c3-tint:#3a1d28; --c3-ink:#ffadc8;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
+  --focus:#8cc8ff;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+/* body.ef-embed (theme.css) sets the site's fonts, text colour, background and margin. */
+/* Framed: the site sizes the iframe to the content, so the panel can't stick or scroll on its own,
+   and sharing belongs to the site's card. */
+[data-embedded] .panel{position:static;max-height:none;overflow:visible}
+[data-embedded] [data-act="copy"]{display:none}
+/* Exports are drawn from the page CSS in an off-screen light container: no entrance animations. */
+.ef-export-host *{animation:none!important;transition:none!important}
+.x-head{font-size:13px;font-weight:700}
+.x-head.c1{fill:var(--c1-ink)} .x-head.c2{fill:var(--c2-ink)} .x-head.c3{fill:var(--c3-ink)}
+.x-item{font-size:12px;font-weight:400;fill:var(--ink)}
+.x-item.on{font-weight:700}
+.x-num{font-size:10px;font-weight:700;fill:#1d2433;text-anchor:middle;dominant-baseline:central}
+.x-dot.c1{fill:var(--c1)} .x-dot.c2{fill:var(--c2)} .x-dot.c3{fill:var(--c3)}
+.x-off{opacity:.4}
+.x-bg{fill:var(--pane)}
+.x-hub{fill:var(--hub-title-a)}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:8px}
+button{font:inherit;color:inherit}
+
+/* ---------- Header ---------- */
+header.top{max-width:1360px;margin:0 auto;padding:var(--spacing-flow-tight) var(--spacing-flow-tight) var(--spacing-flow-default);display:flex;gap:20px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+.eyebrow{font-size:.8rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin:0}
+.legend{display:flex;gap:8px;flex-wrap:wrap;margin:0;padding:0;list-style:none}
+.legend button{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--pane);padding:8px 14px 8px 10px;border-radius:999px;font-weight:700;font-size:.9rem;cursor:pointer;transition:transform .2s var(--ease),box-shadow .2s,border-color .2s}
+.legend button:hover{transform:translateY(-1px);box-shadow:var(--shadow)}
+.legend button[aria-pressed="true"]{border-color:currentColor}
+.legend .dot{width:14px;height:14px;border-radius:50%}
+.legend .c1{color:var(--c1-ink)} .legend .c1 .dot{background:var(--c1)}
+.legend .c2{color:var(--c2-ink)} .legend .c2 .dot{background:var(--c2)}
+.legend .c3{color:var(--c3-ink)} .legend .c3 .dot{background:var(--c3)}
+
+/* ---------- Layout ---------- */
+main{max-width:1360px;margin:0 auto;padding:0 var(--spacing-flow-tight) var(--spacing-flow-section)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,440px);gap:28px;align-items:start}
+@media (max-width:1080px){.stage{grid-template-columns:1fr}}
+.wheel-card{background:var(--pane);border-radius:28px;box-shadow:var(--shadow);padding:12px;position:relative}
+.wheel-wrap{width:100%;max-width:980px;margin:0 auto}
+svg.wheel{display:block;width:100%;height:auto;overflow:visible;touch-action:manipulation}
+.hint{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;color:var(--ink-3);font-size:.85rem;margin:2px 0 6px;text-align:center}
+kbd{font-family:inherit;font-size:.78rem;font-weight:700;background:var(--surface-2);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;color:var(--ink-2)}
+
+/* ---------- Wheel SVG ---------- */
+.seg{cursor:pointer;outline:none}
+.seg .wedge{stroke:var(--pane);stroke-width:2;transition:fill .25s var(--ease),opacity .3s}
+.seg.c1 .wedge{fill:var(--c1-soft)} .seg.c2 .wedge{fill:var(--c2-soft)} .seg.c3 .wedge{fill:var(--c3-soft)}
+.seg .num{font-weight:700;font-size:19px;text-anchor:middle;dominant-baseline:central;pointer-events:none;transition:fill .25s}
+.seg.c1 .num{fill:var(--c1-ink)} .seg.c2 .num{fill:var(--c2-ink)} .seg.c3 .num{fill:var(--c3-ink)}
+.seg .bub{transform-box:fill-box;transform-origin:center;transition:transform .35s var(--ease)}
+.seg .bub circle.fill{stroke:var(--pane);stroke-width:3}
+.seg.c1 .bub circle.fill{fill:var(--c1)} .seg.c2 .bub circle.fill{fill:var(--c2)} .seg.c3 .bub circle.fill{fill:var(--c3)}
+.seg .bub .ico{fill:none;stroke:var(--icon-ink);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.seg .ring{fill:none;stroke:var(--focus);stroke-width:3.5;opacity:0;transition:opacity .15s}
+.seg:focus-visible .ring{opacity:1}
+.seg .lbl{font-size:14.5px;font-weight:600;fill:var(--ink-2);transition:fill .2s;pointer-events:none}
+.seg .leader{stroke:var(--line);stroke-width:1.2}
+.seg:hover .bub,.seg:focus-visible .bub{transform:scale(1.1)}
+.seg:hover .lbl{fill:var(--ink)}
+.seg.c1:hover .wedge{fill:color-mix(in srgb,var(--c1-soft) 70%,var(--c1))}
+.seg.c2:hover .wedge{fill:color-mix(in srgb,var(--c2-soft) 70%,var(--c2))}
+.seg.c3:hover .wedge{fill:color-mix(in srgb,var(--c3-soft) 70%,var(--c3))}
+.seg[aria-pressed="true"] .wedge{fill:var(--sel)!important}
+.seg.c1{--sel:var(--c1)} .seg.c2{--sel:var(--c2)} .seg.c3{--sel:var(--c3)}
+.seg[aria-pressed="true"] .num{fill:#1d2433}
+.seg[aria-pressed="true"] .bub{transform:scale(1.22)}
+.seg[aria-pressed="true"] .bub circle.fill{stroke:var(--ink);stroke-width:2.5}
+.seg[aria-pressed="true"] .lbl{fill:var(--ink);font-weight:700}
+svg.wheel.dim .seg:not(.on) .wedge,svg.wheel.dim .seg:not(.on) .bub,svg.wheel.dim .seg:not(.on) .num{opacity:.28}
+svg.wheel.dim .seg:not(.on) .lbl{opacity:.45}
+svg.wheel.nolabels .lbl,svg.wheel.nolabels .leader{display:none}
+.hub{cursor:pointer;outline:none}
+.hub circle.disc{fill:var(--pane);filter:drop-shadow(0 6px 18px rgba(20,28,45,.14));transition:transform .3s var(--ease)}
+.hub .ring{fill:none;stroke:var(--focus);stroke-width:3.5;opacity:0}
+.hub:focus-visible .ring{opacity:1}
+.hub text{font-weight:700;text-anchor:middle;font-size:25px}
+.hub .hub-sub{font-size:11.5px;font-weight:700;letter-spacing:.14em;fill:var(--ink-3)}
+.hub:hover circle.disc{transform:scale(1.03)}
+.hub circle.disc{transform-box:fill-box;transform-origin:center}
+@keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.seg .wedge,.seg .num{animation:fade .6s var(--ease) both;animation-delay:calc(var(--i) * 25ms)}
+.seg .bubin{transform-box:fill-box;transform-origin:center;animation:pop .55s var(--ease) both;animation-delay:calc(150ms + var(--i) * 35ms)}
+
+/* ---------- Panel ---------- */
+.panel{background:var(--pane);border-radius:var(--pane-radius);box-shadow:var(--shadow);position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;scroll-margin-top:16px;overscroll-behavior:contain}
+@media (max-width:1080px){.panel{position:static;max-height:none}}
+.panel:focus{outline:none}
+.panel-head{padding:24px 26px 18px;background:var(--tint,var(--surface-2));border-radius:var(--pane-radius) var(--pane-radius) 0 0;position:relative;overflow:hidden}
+.panel-head::after{content:"";position:absolute;right:-60px;top:-60px;width:180px;height:180px;border-radius:50%;background:var(--accent,transparent);opacity:.18}
+.chip{display:inline-flex;align-items:center;gap:8px;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-c,var(--ink-2));background:var(--pane);padding:5px 12px;border-radius:999px;border:0;cursor:pointer}
+.chip:hover{text-decoration:underline}
+.chip .dot{width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.title-row{display:flex;gap:16px;align-items:center;margin-top:14px;position:relative;z-index:1}
+.big-ico{width:64px;height:64px;flex:none;border-radius:50%;background:var(--accent);display:grid;place-items:center;box-shadow:0 0 0 5px var(--pane)}
+.big-ico svg{width:32px;height:32px;fill:none;stroke:var(--icon-ink);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pnum{font-size:.85rem;font-weight:700;color:var(--ink-c);margin:0}
+.panel h2{margin:0;font-size:1.45rem;line-height:1.2;font-weight:700;letter-spacing:-.01em}
+.panel h2:focus{outline:none}
+.panel-body{padding:20px 26px 8px}
+.panel h3{font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin:22px 0 10px;font-weight:700}
+.panel h3:first-child{margin-top:4px}
+.quote{margin:0;font-size:1.06rem;color:var(--ink);border-left:4px solid var(--accent,var(--line));padding:2px 0 2px 16px}
+.ticks{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ticks li{display:grid;grid-template-columns:22px 1fr;gap:10px;color:var(--ink-2)}
+.ticks li::before{content:"";width:22px;height:22px;border-radius:50%;background:var(--tint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232a2f3d' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/12px no-repeat;margin-top:2px}
+.eu{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.eu li{background:var(--surface-2);border-radius:14px;padding:12px 14px}
+.eu strong{display:block;font-weight:700;font-size:.95rem}
+.eu span{color:var(--ink-2);font-size:.9rem}
+.target{display:flex;gap:14px;align-items:center;background:var(--tint);border-radius:16px;padding:14px 16px;margin-top:6px}
+.target .fig{font-size:1.7rem;font-weight:700;color:var(--ink-c);line-height:1;white-space:nowrap}
+.target p{margin:0;font-size:.92rem;color:var(--ink-2)}
+.panel-foot{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:16px 26px 22px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:18px}
+.btn{white-space:nowrap;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--pane);border-radius:999px;padding:9px 16px;font-weight:700;font-size:.92rem;cursor:pointer;transition:background .2s,transform .2s var(--ease)}
+.btn:hover{background:var(--surface-2)}
+.btn:active{transform:scale(.97)}
+.btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.btn.ghost{border-color:transparent;color:var(--ink-3)}
+.navbtns{display:flex;gap:8px}
+.back-wheel{display:none}
+@media (max-width:480px){.panel-foot{padding:14px 16px 18px}.panel-head,.panel-body{padding-left:18px;padding-right:18px}.btn{padding:8px 12px}}
+@media (max-width:1080px){.back-wheel{display:inline-flex}}
+
+/* Overview */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}
+.stat{border-radius:16px;padding:14px 12px;background:var(--surface-2)}
+.stat b{display:block;font-size:1.55rem;font-weight:700;line-height:1.05}
+.stat span{display:block;font-size:.8rem;color:var(--ink-2);margin-top:6px;line-height:1.35}
+.stat.s1 b{color:var(--c1-ink)} .stat.s2 b{color:var(--c2-ink)} .stat.s3 b{color:var(--c3-ink)}
+@media (max-width:420px){.stats{grid-template-columns:1fr}}
+.chap-cards{display:grid;gap:10px}
+.chap-card{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;text-align:left;border:0;border-radius:16px;padding:14px 16px;background:var(--t);cursor:pointer;transition:transform .2s var(--ease)}
+.chap-card:hover{transform:translateX(3px)}
+.chap-card .roman{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--a);font-weight:700;color:#1d2433}
+.chap-card b{display:block;font-weight:700;line-height:1.25}
+.chap-card small{color:var(--ink-2);font-size:.85rem}
+.chap-card svg{width:18px;height:18px;fill:none;stroke:var(--ink-3);stroke-width:2.2}
+.mini{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.mini button{width:100%;display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;text-align:left;border:0;background:var(--surface-2);border-radius:14px;padding:8px 12px 8px 8px;cursor:pointer;font-weight:700;transition:background .2s}
+.mini button:hover{background:var(--tint)}
+.mini .n{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--accent);font-weight:700;color:#1d2433;font-size:.9rem}
+.mini svg.arr{width:16px;height:16px;fill:none;stroke:var(--ink-3);stroke-width:2.2}
+
+.v1{--accent:var(--c1);--tint:var(--c1-tint);--a:var(--c1);--t:var(--c1-tint);--ink-c:var(--c1-ink)}
+.v2{--accent:var(--c2);--tint:var(--c2-tint);--a:var(--c2);--t:var(--c2-tint);--ink-c:var(--c2-ink)}
+.v3{--accent:var(--c3);--tint:var(--c3-tint);--a:var(--c3);--t:var(--c3-tint);--ink-c:var(--c3-ink)}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:var(--pane);padding:10px 18px;border-radius:999px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s var(--ease);z-index:20}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.fadein{animation:fade .35s var(--ease) both}
+@media (forced-colors: active){
+  .seg .wedge{stroke:CanvasText}.seg[aria-pressed="true"] .wedge{fill:Highlight!important}
+  .seg .bub circle.fill{stroke:CanvasText}
+}
+</style>
+</head>
+<body class="ef-embed">
+<!-- The site's card supplies the title, source and notes; the explorer starts at the chapter filter. -->
+<header class="top">
+  <ul class="legend" aria-label="Chapters">
+    <li><button type="button" class="c1" data-ch="1" aria-pressed="false"><span class="dot" aria-hidden="true"></span>I · Equal opportunities</button></li>
+    <li><button type="button" class="c2" data-ch="2" aria-pressed="false"><span class="dot" aria-hidden="true"></span>II · Fair working conditions</button></li>
+    <li><button type="button" class="c3" data-ch="3" aria-pressed="false"><span class="dot" aria-hidden="true"></span>III · Social protection</button></li>
+  </ul>
+</header>
+
+<main>
+  <div class="stage">
+    <div class="wheel-card" id="wheel-card">
+      <div class="wheel-wrap" id="wheel-wrap">
+        <svg class="wheel" id="wheel" role="group" aria-label="Wheel of the 20 principles. Use arrow keys to move between principles." aria-describedby="hint"></svg>
+      </div>
+      <p class="hint" id="hint"><span>Select a principle to learn more.</span><span aria-hidden="true">Keyboard: <kbd>←</kbd> <kbd>→</kbd> to move · <kbd>Esc</kbd> for overview</span></p>
+    </div>
+    <aside class="panel" id="panel" tabindex="-1" aria-labelledby="panel-title"></aside>
+  </div>
+</main>
+
+<div class="sr-only" role="status" aria-live="polite" id="announce"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="./epsr-embed.js?v=20261208"></script>
+<script>
+const ICONS = {"graduation-cap":"<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\" /><path d=\"M22 10v6\" /><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\" />","scale":"<path d=\"m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\" /><path d=\"m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\" /><path d=\"M7 21h10\" /><path d=\"M12 3v18\" /><path d=\"M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2\" />","users-round":"<path d=\"M18 21a8 8 0 0 0-16 0\" /><circle cx=\"10\" cy=\"8\" r=\"5\" /><path d=\"M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3\" />","presentation":"<path d=\"M2 3h20\" /><path d=\"M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3\" /><path d=\"m7 21 5-5 5 5\" />","hard-hat":"<path d=\"M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5\" /><path d=\"M14 6a6 6 0 0 1 6 6v3\" /><path d=\"M4 15v-3a6 6 0 0 1 6-6\" /><rect x=\"2\" y=\"15\" width=\"20\" height=\"4\" rx=\"1\" />","coins":"<circle cx=\"8\" cy=\"8\" r=\"6\" /><path d=\"M18.09 10.37A6 6 0 1 1 10.34 18\" /><path d=\"M7 6h1v4\" /><path d=\"m16.71 13.88.7.71-2.82 2.82\" />","file-text":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\" /><path d=\"M14 2v4a2 2 0 0 0 2 2h4\" /><path d=\"M10 9H8\" /><path d=\"M16 13H8\" /><path d=\"M16 17H8\" />","handshake":"<path d=\"m11 17 2 2a1 1 0 1 0 3-3\" /><path d=\"m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4\" /><path d=\"m21 3 1 11h-2\" /><path d=\"M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3\" /><path d=\"M3 4h8\" />","clock":"<circle cx=\"12\" cy=\"12\" r=\"10\" /><polyline points=\"12 6 12 12 16 14\" />","shield-check":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\" /><path d=\"m9 12 2 2 4-4\" />","baby":"<path d=\"M9 12h.01\" /><path d=\"M15 12h.01\" /><path d=\"M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5\" /><path d=\"M19 6.3a9 9 0 0 1 1.8 3.9 2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1\" />","umbrella":"<path d=\"M22 12a10.06 10.06 1 0 0-20 0Z\" /><path d=\"M12 12v8a2 2 0 0 0 4 0\" /><path d=\"M12 2v1\" />","life-buoy":"<circle cx=\"12\" cy=\"12\" r=\"10\" /><path d=\"m4.93 4.93 4.24 4.24\" /><path d=\"m14.83 9.17 4.24-4.24\" /><path d=\"m14.83 14.83 4.24 4.24\" /><path d=\"m9.17 14.83-4.24 4.24\" /><circle cx=\"12\" cy=\"12\" r=\"4\" />","hand-coins":"<path d=\"M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17\" /><path d=\"m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9\" /><path d=\"m2 16 6 6\" /><circle cx=\"16\" cy=\"9\" r=\"2.9\" /><circle cx=\"6\" cy=\"5\" r=\"3\" />","piggy-bank":"<path d=\"M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z\" /><path d=\"M2 9v1c0 1.1.9 2 2 2h1\" /><path d=\"M16 11h.01\" />","heart-pulse":"<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\" /><path d=\"M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27\" />","accessibility":"<circle cx=\"16\" cy=\"4\" r=\"1\" /><path d=\"m18 19 1-7-6 1\" /><path d=\"m5 8 3-3 5.5 3-2.36 3.5\" /><path d=\"M4.24 14.5a5 5 0 0 0 6.88 6\" /><path d=\"M13.76 17.5a5 5 0 0 0-6.88-6\" />","hand-heart":"<path d=\"M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16\" /><path d=\"m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9\" /><path d=\"m2 15 6 6\" /><path d=\"M19.5 8.5c.7-.7 1.5-1.6 1.5-2.7A2.73 2.73 0 0 0 16 4a2.78 2.78 0 0 0-5 1.8c0 1.2.8 2 1.5 2.8L16 12Z\" />","house":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" /><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />","plug-zap":"<path d=\"M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z\" /><path d=\"m2 22 3-3\" /><path d=\"M7.5 13.5 10 11\" /><path d=\"M10.5 16.5 13 14\" /><path d=\"m18 3-4 4h6l-4 4\" />"};
+
+const CHAPTERS = {
+  1:{roman:'I', name:'Equal opportunities and access to the labour market', short:'Equal opportunities', from:1, to:4,
+     blurb:'Skills, equality and active support so everyone can enter and move within the labour market.'},
+  2:{roman:'II', name:'Fair working conditions', short:'Fair working conditions', from:5, to:10,
+     blurb:'Secure jobs, fair pay, a voice at work and the balance and safety people need to thrive.'},
+  3:{roman:'III', name:'Social protection and inclusion', short:'Social protection & inclusion', from:11, to:20,
+     blurb:'A safety net across the whole of life — from childhood to old age — and access to the essentials.'}
+};
+
+const P = [
+ {n:1, icon:'graduation-cap', title:'Education, training and life-long learning', label:['Education,','training','and life-long','learning'],
+  text:'Everyone has the right to quality and inclusive education, training and life-long learning, so they can keep and gain the skills needed to take a full part in society and manage changes in the labour market.',
+  practice:['Inclusive, quality education from early childhood onwards','Opportunities to upskill and reskill throughout your working life','Support to manage career changes and new technologies'],
+  eu:[['European Skills Agenda (2020)','A five-year plan to help people and businesses develop more and better skills.'],['Individual learning accounts (2022)','Council Recommendation encouraging training entitlements that follow the person.'],['Micro-credentials (2022)','Council Recommendation so that short courses are recognised across the EU.']],
+  target:['60%','of adults taking part in training every year by 2030 — an EU headline target.']},
+ {n:2, icon:'scale', title:'Gender equality', label:['Gender equality'],
+  text:'Equal treatment and opportunities between women and men must be ensured in all areas — including taking part in the labour market, terms of employment and career progression. Women and men have the right to equal pay for work of equal value.',
+  practice:['Equal pay for work of equal value','Equal access to jobs, promotion and training','Protection against discrimination based on sex'],
+  eu:[['Pay Transparency Directive (2023)','Gives workers the right to pay information and requires employers to report on gender pay gaps.'],['Women on Boards Directive (2022)','Sets targets for gender balance on the boards of large listed companies.'],['Directive on combating violence against women (2024)','First EU-wide rules on violence against women and domestic violence.']]},
+ {n:3, icon:'users-round', title:'Equal opportunities', label:['Equal','opportunities'],
+  text:'Regardless of gender, racial or ethnic origin, religion or belief, disability, age or sexual orientation, everyone has the right to equal treatment and opportunities regarding employment, social protection, education and access to goods and services available to the public. Equal opportunities of under-represented groups shall be fostered.',
+  practice:['Equal treatment at work, in education and in social protection','Fair access to goods and services such as housing','Active support for under-represented groups'],
+  eu:[['Racial Equality Directive (2000)','Prohibits discrimination on grounds of racial or ethnic origin in many areas of life.'],['Employment Equality Directive (2000)','Prohibits discrimination at work based on religion, disability, age or sexual orientation.'],['EU Roma strategic framework (2020–2030)','Targets for equality, inclusion and participation of Roma people.']]},
+ {n:4, icon:'presentation', title:'Active support to employment', label:['Active support','to employment'],
+  text:'Everyone has the right to timely and tailor-made help to improve their employment or self-employment prospects — including job-search assistance, training and re-qualification. Young people have the right to continued education, an apprenticeship, a traineeship or a good job offer within four months of becoming unemployed or leaving education. People who are unemployed have the right to personalised, continuous and consistent support.',
+  practice:['Personalised help from public employment services','A good offer for young people within four months','An in-depth individual assessment for the long-term unemployed, at the latest after 18 months','Keeping social protection and training rights when changing jobs'],
+  eu:[['Reinforced Youth Guarantee (2020)','Commitment by all Member States to support young people under 30.'],['Effective Active Support to Employment — EASE (2021)','Commission Recommendation on supporting job-to-job transitions.'],['European Social Fund Plus (2021–2027)','The EU’s main funding instrument for investing in people.']],
+  target:['78%','of people aged 20–64 in employment by 2030 — an EU headline target.']},
+ {n:5, icon:'hard-hat', title:'Secure and adaptable employment', label:['Secure and','adaptable','employment'],
+  text:'Regardless of the type and duration of the employment relationship, workers have the right to fair and equal treatment regarding working conditions, access to social protection and training. Transition towards open-ended contracts is fostered, and employment relationships that lead to precarious working conditions are prevented, including by prohibiting abuse of atypical contracts.',
+  practice:['Equal treatment whatever your type of contract','A probation period of reasonable length','Protection against abuse of atypical and precarious contracts','Support for entrepreneurship and self-employment'],
+  eu:[['Transparent and Predictable Working Conditions Directive (2019)','New minimum rights, including limits on probation and on-demand work.'],['Platform Work Directive (2024)','Helps correctly classify platform workers and regulates algorithmic management.']]},
+ {n:6, icon:'coins', title:'Wages', label:['Wages'],
+  text:'Workers have the right to fair wages that provide for a decent standard of living. Adequate minimum wages are ensured in light of national economic and social conditions, while safeguarding access to employment and incentives to seek work. In-work poverty is prevented. Wages are set in a transparent and predictable way, in line with national practices and respecting the autonomy of the social partners.',
+  practice:['Pay that supports a decent standard of living','Adequate minimum wages, set by national practice','Preventing in-work poverty','Transparent, predictable wage-setting'],
+  eu:[['Adequate Minimum Wages Directive (2022)','A framework for adequate statutory minimum wages and stronger collective bargaining.'],['Pay Transparency Directive (2023)','Pay ranges in job ads and the right to know average pay levels.']]},
+ {n:7, icon:'file-text', title:'Information about employment conditions and protection in case of dismissals', label:['Information about','employment conditions','and protection in case','of dismissals'],
+  text:'Workers have the right to be informed in writing at the start of employment about their rights and obligations, including on any probation period. Before any dismissal, workers have the right to be told the reasons and be given a reasonable period of notice. They have the right to access effective and impartial dispute resolution and, in case of unjustified dismissal, a right to redress, including adequate compensation.',
+  practice:['Written information on your job from day one','Reasons and reasonable notice before dismissal','Access to impartial dispute resolution','Redress and compensation for unjustified dismissal'],
+  eu:[['Transparent and Predictable Working Conditions Directive (2019)','Key information must be given in writing, mostly within the first week.'],['Whistleblower Protection Directive (2019)','Protects workers who report breaches of EU law from retaliation.']]},
+ {n:8, icon:'handshake', title:'Social dialogue and involvement of workers', label:['Social dialogue','and involvement','of workers'],
+  text:'The social partners are consulted on the design and implementation of economic, employment and social policies. They are encouraged to negotiate and conclude collective agreements, while respecting their autonomy and the right to collective action. Workers or their representatives have the right to be informed and consulted in good time on matters relevant to them, in particular on restructuring, mergers and collective redundancies.',
+  practice:['Trade unions and employers consulted on policy','Collective bargaining encouraged and respected','Timely information and consultation, especially in restructuring'],
+  eu:[['Council Recommendation on social dialogue (2023)','Asks Member States to strengthen social dialogue and collective bargaining.'],['Pact for European Social Dialogue (2025)','Commitment by the Commission and EU social partners to reinforce social dialogue.'],['European Works Councils Directive','Information and consultation rights in companies operating across borders.']]},
+ {n:9, icon:'clock', title:'Work-life balance', label:['Work-life','balance'],
+  text:'Parents and people with caring responsibilities have the right to suitable leave, flexible working arrangements and access to care services. Women and men have equal access to special leave to fulfil caring responsibilities and are encouraged to use it in a balanced way.',
+  practice:['Suitable family and care leave','Flexible working arrangements for parents and carers','Access to care services','Encouraging a fair share of care between women and men'],
+  eu:[['Work-Life Balance Directive (2019)','Ten days of paternity leave, two months of paid, non-transferable parental leave per parent, and five days of carers’ leave a year.'],['European Care Strategy (2022)','Improving care services for children and people in need of long-term care.']]},
+ {n:10, icon:'shield-check', title:'Healthy, safe and well-adapted work environment and data protection', label:['Healthy, safe','and well-adapted','work environment','and data protection'],
+  text:'Workers have the right to a high level of protection of their health and safety at work. They have the right to a working environment adapted to their professional needs, which enables them to prolong their participation in the labour market. Workers have the right to have their personal data protected in the employment context.',
+  practice:['High standards of health and safety at work','Workplaces adapted to your needs, including as you age','Protection of your personal data at work'],
+  eu:[['EU strategic framework on health and safety at work (2021–2027)','Includes a “vision zero” approach to work-related deaths.'],['General Data Protection Regulation (2018)','Protects personal data, including in the workplace.']]},
+ {n:11, icon:'baby', title:'Childcare and support to children', label:['Childcare','and support','to children'],
+  text:'Children have the right to affordable early childhood education and care of good quality. Children have the right to protection from poverty. Children from disadvantaged backgrounds have the right to specific measures to enhance equal opportunities.',
+  practice:['Affordable, good-quality early childhood education and care','Protection from child poverty','Extra support for children from disadvantaged backgrounds'],
+  eu:[['European Child Guarantee (2021)','Access to free childcare, education, healthcare, healthy meals and adequate housing for children in need.'],['Revised Barcelona targets (2022)','Aim for 45% of children under three to attend early childhood education and care by 2030.']],
+  target:['5 million','fewer children at risk of poverty or social exclusion by 2030 — part of the EU headline target.']},
+ {n:12, icon:'umbrella', title:'Social protection', label:['Social','protection'],
+  text:'Regardless of the type and duration of their employment relationship, workers — and, under comparable conditions, the self-employed — have the right to adequate social protection.',
+  practice:['Social protection for all workers, whatever the contract','Comparable cover for the self-employed','Rights that are transparent and transferable'],
+  eu:[['Access to social protection for workers and the self-employed (2019)','Council Recommendation to close gaps in coverage.'],['Social security coordination rules','Protect your social security rights when you move within the EU.']]},
+ {n:13, icon:'life-buoy', title:'Unemployment benefits', label:['Unemployment','benefits'],
+  text:'People who are unemployed have the right to adequate activation support from public employment services to (re)integrate into the labour market, and to adequate unemployment benefits of reasonable duration, in line with their contributions and national eligibility rules. Such benefits should not be a disincentive for a quick return to employment.',
+  practice:['Adequate benefits of reasonable duration','Active support to find a new job','Benefits designed to help, not hinder, a return to work'],
+  eu:[['SURE (2020)','Up to €100 billion in loans to help Member States protect jobs through short-time work schemes during COVID-19.'],['Social security coordination','Lets jobseekers keep receiving benefits for a period while looking for work in another EU country.']]},
+ {n:14, icon:'hand-coins', title:'Minimum income', label:['Minimum','income'],
+  text:'Everyone lacking sufficient resources has the right to adequate minimum income benefits ensuring a life in dignity at all stages of life, and effective access to enabling goods and services. For those who can work, minimum income benefits should be combined with incentives to (re)integrate into the labour market.',
+  practice:['An income floor that ensures a life in dignity','Access to enabling services such as training and childcare','Support to move into work where possible'],
+  eu:[['Council Recommendation on adequate minimum income (2023)','Guidance on the adequacy, coverage and take-up of minimum income schemes.']],
+  target:['15 million','fewer people at risk of poverty or social exclusion by 2030 — an EU headline target.']},
+ {n:15, icon:'piggy-bank', title:'Old-age income and pensions', label:['Old-age','income and','pensions'],
+  text:'Workers and the self-employed in retirement have the right to a pension commensurate to their contributions and ensuring an adequate income. Women and men shall have equal opportunities to acquire pension rights. Everyone in old age has the right to resources that ensure living in dignity.',
+  practice:['A pension that reflects your contributions','Equal opportunities for women and men to build pension rights','Resources to live in dignity in old age'],
+  eu:[['Pension Adequacy Report','Prepared every three years by the Commission and the Social Protection Committee.'],['Pan-European Personal Pension Product (2019)','A voluntary, portable personal pension available across the EU.']]},
+ {n:16, icon:'heart-pulse', title:'Healthcare', label:['Healthcare'],
+  text:'Everyone has the right to timely access to affordable, preventive and curative healthcare of good quality.',
+  practice:['Timely access to care','Affordable treatment and prevention','Good-quality healthcare services'],
+  eu:[['EU4Health (2021–2027)','The EU’s largest-ever health programme.'],['Europe’s Beating Cancer Plan (2021)','Action on prevention, early detection, treatment and quality of life.'],['Cross-border healthcare','Patients’ rights to treatment in another EU country, plus the European Health Insurance Card.']]},
+ {n:17, icon:'accessibility', title:'Inclusion of people with disabilities', label:['Inclusion of people','with disabilities'],
+  text:'People with disabilities have the right to income support that ensures living in dignity, services that enable them to participate in the labour market and in society, and a work environment adapted to their needs.',
+  practice:['Income support that ensures a dignified life','Services enabling full participation','Workplaces adapted to individual needs'],
+  eu:[['Strategy for the Rights of Persons with Disabilities (2021–2030)','The EU’s framework for full inclusion.'],['European Accessibility Act','Accessibility requirements for key products and services, applying since June 2025.'],['European Disability Card (2024)','Mutual recognition of disability status when visiting other EU countries.']]},
+ {n:18, icon:'hand-heart', title:'Long-term care', label:['Long-term care'],
+  text:'Everyone has the right to affordable long-term care services of good quality, in particular home-care and community-based services.',
+  practice:['Affordable, good-quality long-term care','Priority for home-care and community-based services','Support for informal carers and decent work for care workers'],
+  eu:[['European Care Strategy (2022)','A plan to ensure quality, affordable and accessible care across the EU.'],['Council Recommendation on long-term care (2022)','Guides Member States on access, quality and the care workforce.']]},
+ {n:19, icon:'house', title:'Housing and assistance for the homeless', label:['Housing and','assistance for','the homeless'],
+  text:'Access to social housing or housing assistance of good quality shall be provided for those in need. Vulnerable people have the right to appropriate assistance and protection against forced eviction. Adequate shelter and services shall be provided to the homeless in order to promote their social inclusion.',
+  practice:['Social housing or housing assistance for those in need','Protection against forced eviction for vulnerable people','Shelter and services that support inclusion'],
+  eu:[['European Platform on Combatting Homelessness (2021)','Launched with the Lisbon Declaration, working towards ending homelessness by 2030.'],['Renovation Wave','Improving energy efficiency of homes, with a focus on worst-performing buildings.']]},
+ {n:20, icon:'plug-zap', title:'Access to essential services', label:['Access to','essential','services'],
+  text:'Everyone has the right to access essential services of good quality, including water, sanitation, energy, transport, financial services and digital communications. Support for access to such services shall be available for those in need.',
+  practice:['Water, sanitation and energy','Transport and digital communications','A basic bank account','Support for people who need help to access them'],
+  eu:[['Payment Accounts Directive (2014)','The right to a basic bank account across the EU.'],['Recommendation on energy poverty (2023)','Guidance for Member States on tackling energy poverty.'],['Social Climate Fund','Supports vulnerable households and businesses with the energy and transport transition.']]}
+];
+const chOf = n => n<=4?1:n<=10?2:3;
+
+/* ---------- helpers ---------- */
+const NS='http://www.w3.org/2000/svg';
+const el=(t,a={},p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const rad=d=>d*Math.PI/180;
+const pt=(r,a)=>[r*Math.sin(rad(a)),-r*Math.cos(rad(a))];
+const f=v=>v.toFixed(2);
+const icon=(name,cls='')=>`<svg viewBox="0 0 24 24" aria-hidden="true" class="${cls}">${ICONS[name]}</svg>`;
+const ARROW_R='<svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- Build wheel ---------- */
+const svg=document.getElementById('wheel');
+const R0=100, R1=262, RB=254, RN=185, RL=300, STEP=18;
+const segs=[];
+function buildWheel(){
+  const root=el('g',{},svg);
+  P.forEach((p,i)=>{
+    const c=chOf(p.n), a0=i*STEP, a1=a0+STEP, am=a0+STEP/2;
+    const g=el('g',{class:`seg c${c}`,role:'button',tabindex:i===0?'0':'-1','aria-pressed':'false','data-n':p.n,
+      'aria-label':`Principle ${p.n}: ${p.title}. Chapter ${CHAPTERS[c].roman}.`,style:`--i:${i}`},root);
+    const [x1,y1]=pt(R1,a0),[x2,y2]=pt(R1,a1),[x3,y3]=pt(R0,a1),[x4,y4]=pt(R0,a0);
+    el('path',{class:'wedge',d:`M${f(x1)} ${f(y1)}A${R1} ${R1} 0 0 1 ${f(x2)} ${f(y2)}L${f(x3)} ${f(y3)}A${R0} ${R0} 0 0 0 ${f(x4)} ${f(y4)}Z`},g);
+    const [nx,ny]=pt(RN,am); const t=el('text',{class:'num',x:f(nx),y:f(ny)},g); t.textContent=p.n;
+    // leader + label
+    const s=Math.sin(rad(am)), co=Math.cos(rad(am));
+    const [lx1,ly1]=pt(RB+34,am),[lx2,ly2]=pt(RL-6,am);
+    el('line',{class:'leader',x1:f(lx1),y1:f(ly1),x2:f(lx2),y2:f(ly2)},g);
+    const [lx,ly]=pt(RL,am);
+    const anchor=s>0.1?'start':s<-0.1?'end':'middle';
+    const lh=17, h=(p.label.length-1)*lh;
+    const startY=ly-h/2-co*(h/2+6);
+    const lt=el('text',{class:'lbl','text-anchor':anchor,x:f(lx+(anchor==='start'?4:anchor==='end'?-4:0)),y:f(startY)},g);
+    p.label.forEach((line,k)=>{const ts=el('tspan',{x:lt.getAttribute('x'),dy:k?lh:0},lt);ts.textContent=line;});
+    lt.setAttribute('dominant-baseline','central');
+    // bubble
+    const [bx,by]=pt(RB,am);
+    const bub=el('g',{class:'bub'},g);
+    const inner=el('g',{class:'bubin',style:`--i:${i}`},bub);
+    el('circle',{class:'ring',cx:f(bx),cy:f(by),r:36},inner);
+    el('circle',{class:'fill',cx:f(bx),cy:f(by),r:28},inner);
+    const ic=el('g',{class:'ico',transform:`translate(${f(bx-13.2)} ${f(by-13.2)}) scale(1.1)`},inner);
+    ic.innerHTML=ICONS[p.icon];
+    g.addEventListener('click',e=>{select(p.n,{fromPointer:e.detail>0});});
+    g.addEventListener('keydown',onWheelKey);
+    segs.push(g);
+  });
+  // hub
+  const hub=el('g',{class:'hub',role:'button',tabindex:'-1','aria-label':'Overview of the European Pillar of Social Rights'},svg);
+  el('circle',{class:'ring',r:R0-2},hub);
+  el('circle',{class:'disc',r:R0-8},hub);
+  const defs=el('defs',{},svg);
+  const lg=el('linearGradient',{id:'hubg',x1:'0',x2:'1',y1:'0',y2:'0'},defs);
+  el('stop',{offset:'0',style:'stop-color:var(--hub-title-a)'},lg);el('stop',{offset:'1',style:'stop-color:var(--hub-title-b)'},lg);
+  [['European',-26],['Pillar of',4],['Social Rights',34]].forEach(([w,y])=>{const t=el('text',{y,fill:'url(#hubg)','dominant-baseline':'central'},hub);t.textContent=w;});
+  const sub=el('text',{class:'hub-sub',y:-58,'dominant-baseline':'central'},hub);sub.textContent='20 PRINCIPLES';
+  hub.addEventListener('click',()=>{go('');});
+  hub.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go('');}else onWheelKey(e)});
+  segs.hub=hub;
+}
+
+/* responsive: labels only when there is room */
+let labelsOn=null;
+function layoutWheel(){
+  const w=document.getElementById('wheel-wrap').clientWidth;
+  const on=w>=600;
+  if(on===labelsOn)return; labelsOn=on;
+  svg.classList.toggle('nolabels',!on);
+  svg.setAttribute('viewBox',on?'-480 -372 960 760':'-300 -300 600 600');
+}
+
+/* ---------- state ----------
+   The view is saved in the embed's own query parameters (?principle=1–20 or ?chapter=1–3; the overview
+   is the default and has none). It is reported to the site, which keeps it in its ef_ parameters.
+   Internally views are keyed as 'principle-N', 'chapter-N' or '' (overview). */
+let current={type:'overview'};
+let pendingOpts={};
+function viewFromKey(k){
+  let m;
+  if((m=/^principle-(\d{1,2})$/.exec(k))&&+m[1]>=1&&+m[1]<=20) return {type:'p',n:+m[1]};
+  if((m=/^chapter-([123])$/.exec(k))) return {type:'c',c:+m[1]};
+  return {type:'overview'};
+}
+/** Start view: query parameters, else a legacy #principle-N / #chapter-N link; unknown values give the overview. */
+function initialView(){
+  const ps=new URLSearchParams(location.search);
+  if(/^\d{1,2}$/.test(ps.get('principle'))) { const v=viewFromKey('principle-'+(+ps.get('principle'))); if(v.type==='p') return v; }
+  if(/^[123]$/.test(ps.get('chapter'))) return viewFromKey('chapter-'+ps.get('chapter'));
+  return viewFromKey(location.hash.slice(1));
+}
+const stateParams=v=>v.type==='p'?{principle:String(v.n)}:v.type==='c'?{chapter:String(v.c)}:{};
+function setView(v,opts={}){
+  current=v;
+  const params=stateParams(v);
+  if(!EFEmbed.isEmbedded){ // Standalone: keep the address shareable. Framed: the site owns the address.
+    const u=new URL(location.href);
+    ['principle','chapter'].forEach(k=>u.searchParams.delete(k));
+    for(const k in params) u.searchParams.set(k,params[k]);
+    u.hash='';
+    history.replaceState(null,'',u);
+  }
+  EFEmbed.reportState(params);
+  render(opts);
+}
+function go(key){ const opts=pendingOpts; pendingOpts={}; setView(viewFromKey(key),opts); }
+function select(n,opts={}){ pendingOpts=opts; go('principle-'+n); }
+
+/* ---------- render ---------- */
+const panel=document.getElementById('panel');
+const announce=document.getElementById('announce');
+function render(opts={}){
+  // wheel state
+  const selN=current.type==='p'?current.n:null, selC=current.type==='c'?current.c:null;
+  segs.forEach(g=>{const n=+g.dataset.n;g.setAttribute('aria-pressed',n===selN?'true':'false');g.classList.toggle('on',selC?chOf(n)===selC:false);});
+  svg.classList.toggle('dim',!!selC);
+  const rovingN=selN||(selC?CHAPTERS[selC].from:null);
+  segs.forEach(g=>g.setAttribute('tabindex',(+g.dataset.n===(rovingN||1))?'0':'-1'));
+  document.querySelectorAll('.legend button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.ch===selC)));
+
+  let html;
+  if(current.type==='p') html=principleHTML(P[current.n-1]);
+  else if(current.type==='c') html=chapterHTML(current.c);
+  else html=overviewHTML();
+  panel.innerHTML=html;
+  const c=current.type==='p'?chOf(current.n):current.type==='c'?current.c:0;
+  panel.className='panel fadein'+(c?' v'+c:'');
+  panel.scrollTop=0;
+  wirePanel();
+
+  const title=panel.querySelector('h2').textContent;
+  document.title=(current.type==='overview'?'':title+' — ')+'European Pillar of Social Rights';
+  if(opts.announce!==false) announce.textContent=current.type==='p'?`Showing principle ${current.n}: ${title}`:`Showing ${title}`;
+  const narrow=window.matchMedia('(max-width:1080px)').matches;
+  if(opts.focusPanel||(narrow&&opts.fromPointer)){
+    panel.scrollIntoView({block:'start'});
+    const h=panel.querySelector('h2'); h.setAttribute('tabindex','-1'); h.focus({preventScroll:true});
+  }
+}
+
+function headHTML({chip,chipCh,num,title,iconName}){
+  return `<div class="panel-head" style="--tint:var(--t,var(--surface-2))">
+    ${chip?`<button type="button" class="chip" data-go="${chipCh?'chapter-'+chipCh:''}"><span class="dot" aria-hidden="true"></span>${esc(chip)}</button>`:''}
+    <div class="title-row">
+      ${iconName?`<div class="big-ico" aria-hidden="true">${icon(iconName)}</div>`:''}
+      <div>${num?`<p class="pnum">${num}</p>`:''}<h2 id="panel-title">${esc(title)}</h2></div>
+    </div></div>`;
+}
+function principleHTML(p){
+  const c=chOf(p.n), C=CHAPTERS[c];
+  const prev=p.n===1?20:p.n-1, next=p.n===20?1:p.n+1;
+  return `${headHTML({chip:`Chapter ${C.roman} · ${C.short}`,chipCh:c,num:`Principle ${p.n} of 20`,title:p.title,iconName:p.icon})}
+  <div class="panel-body">
+    <h3>The principle</h3>
+    <p class="quote">${esc(p.text)}</p>
+    <h3>What it means for you</h3>
+    <ul class="ticks">${p.practice.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+    ${p.target?`<h3>2030 headline target</h3><div class="target"><span class="fig">${esc(p.target[0])}</span><p>${esc(p.target[1])}</p></div>`:''}
+    <h3>How the EU is delivering</h3>
+    <ul class="eu">${p.eu.map(([a,b])=>`<li><strong>${esc(a)}</strong><span>${esc(b)}</span></li>`).join('')}</ul>
+  </div>
+  <div class="panel-foot">
+    <div class="navbtns">
+      <button type="button" class="btn" data-go="principle-${prev}" aria-label="Previous: principle ${prev}, ${esc(P[prev-1].title)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>${prev}</button>
+      <button type="button" class="btn" data-go="principle-${next}" aria-label="Next: principle ${next}, ${esc(P[next-1].title)}">${next}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    </div>
+    <div class="navbtns">
+      <button type="button" class="btn ghost back-wheel" data-act="wheel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>Wheel</button>
+      <button type="button" class="btn ghost" data-act="copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Copy link</button>
+      <button type="button" class="btn ghost" data-go="">Overview</button>
+    </div>
+  </div>`;
+}
+function chapterHTML(c){
+  const C=CHAPTERS[c], list=P.filter(p=>chOf(p.n)===c);
+  return `${headHTML({chip:'Overview',chipCh:null,num:`Chapter ${C.roman} · Principles ${C.from}–${C.to}`,title:C.name})}
+  <div class="panel-body">
+    <p class="quote">${esc(C.blurb)}</p>
+    <h3>${list.length} principles in this chapter</h3>
+    <ul class="mini">${list.map(p=>`<li><button type="button" data-go="principle-${p.n}"><span class="n" aria-hidden="true">${p.n}</span><span><span class="sr-only">Principle ${p.n}: </span>${esc(p.title)}</span>${ARROW_R}</button></li>`).join('')}</ul>
+  </div>
+  <div class="panel-foot"><button type="button" class="btn ghost back-wheel" data-act="wheel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>Wheel</button><button type="button" class="btn ghost" data-go="">Back to overview</button></div>`;
+}
+function overviewHTML(){
+  return `<div class="panel-head" style="--accent:var(--c1)">
+    <p class="eyebrow">Proclaimed 17 November 2017 · Gothenburg</p>
+    <h2 id="panel-title" style="margin-top:8px">A compass for a fairer, more social Europe</h2></div>
+  <div class="panel-body">
+    <p style="margin:0;color:var(--ink-2)">The European Parliament, the Council and the Commission jointly proclaimed the Pillar. Its 20 principles set out rights for fair labour markets and welfare systems — delivered together by the EU, national, regional and local authorities, social partners and civil society.</p>
+    <h3>Three chapters</h3>
+    <div class="chap-cards">${[1,2,3].map(c=>{const C=CHAPTERS[c];return `<button type="button" class="chap-card v${c}" data-go="chapter-${c}"><span class="roman" aria-hidden="true">${C.roman}</span><span><b>${esc(C.name)}</b><small>Principles ${C.from}–${C.to}</small></span>${ARROW_R}</button>`}).join('')}</div>
+    <h3>2030 headline targets</h3>
+    <div class="stats">
+      <div class="stat s1"><b>78%</b><span>of people aged 20–64 in employment</span></div>
+      <div class="stat s2"><b>60%</b><span>of adults in training every year</span></div>
+      <div class="stat s3"><b>−15M</b><span>people at risk of poverty or social exclusion</span></div>
+    </div>
+    <p style="font-size:.85rem;color:var(--ink-3);margin:12px 0 0">Set in the 2021 Action Plan and endorsed at the Porto Social Summit. Progress is tracked through the Social Scoreboard.</p>
+  </div>
+  <div class="panel-foot"><button type="button" class="btn" data-go="principle-1">Start with principle 1 ${'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>'}</button></div>`;
+}
+function wirePanel(){
+  panel.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{pendingOpts={focusPanel:true};go(b.dataset.go);}));
+  panel.querySelectorAll('[data-act="copy"]').forEach(b=>b.addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText(location.href);toast('Link copied');}catch(e){toast('Couldn’t copy — use the address bar');}
+  }));
+  panel.querySelectorAll('[data-act="wheel"]').forEach(b=>b.addEventListener('click',()=>{
+    document.getElementById('wheel-card').scrollIntoView({block:'start'});
+    const t=segs.find(g=>g.getAttribute('tabindex')==='0'); t&&t.focus({preventScroll:true});
+  }));
+}
+let tt; function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),1800);}
+
+/* ---------- keyboard ---------- */
+function onWheelKey(e){
+  const isHub=e.currentTarget===segs.hub;
+  const n=isHub?0:+e.currentTarget.dataset.n;
+  let to=null;
+  switch(e.key){
+    case 'ArrowRight':case 'ArrowDown': to=n>=20?1:n+1; break;
+    case 'ArrowLeft':case 'ArrowUp': to=n<=1?20:n-1; break;
+    case 'Home': to=1; break;
+    case 'End': to=20; break;
+    case 'Enter':case ' ': if(!isHub){e.preventDefault();pendingOpts={focusPanel:true};go('principle-'+n);} return;
+    case 'Escape': e.preventDefault(); go(''); segs[0].focus(); return;
+    default: return;
+  }
+  e.preventDefault();
+  const g=segs[to-1];
+  segs.forEach(s=>s.setAttribute('tabindex','-1')); g.setAttribute('tabindex','0'); g.focus();
+  select(to);
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&current.type!=='overview'&&!e.target.closest('.seg,.hub,input')){go('');}
+});
+
+/* ---------- legend ---------- */
+document.querySelectorAll('.legend button').forEach(b=>b.addEventListener('click',()=>{
+  const c=+b.dataset.ch; go(current.type==='c'&&current.c===c?'':'chapter-'+c);
+}));
+
+/* ---------- exports ----------
+   PNG/PDF: the wheel in its current state (selected principle or chapter) beside the list of
+   principles, light theme, 900 × 450 laid out, drawn at 2x. CSV: the principles shown in the current view. */
+const EXPORT_W=900, EXPORT_H=450, EXPORT_FILE='epsr-principles';
+const xesc=s=>esc(String(s));
+function exportMarkup(){
+  const clone=svg.cloneNode(true);
+  clone.querySelectorAll('.lbl,.leader,.ring').forEach(n=>n.remove()); // labels are listed on the right
+  clone.querySelectorAll('.hub text:not(.hub-sub)').forEach(t=>{t.removeAttribute('fill');t.setAttribute('class','x-hub');});
+  clone.querySelectorAll('defs').forEach(n=>n.remove());
+  const size=EXPORT_H-20, scale=size/600, cx=10+size/2, cy=EXPORT_H/2;
+  // The list: chapter headings, then one row per principle; long titles wrap.
+  const x0=cx+size/2+30, colW=EXPORT_W-x0-16, itemFont='400 12px "Source Sans 3"', lh=14, headH=19, gap=2, chapterGap=8;
+  const selN=current.type==='p'?current.n:null, selC=current.type==='c'?current.c:null;
+  const wrap=t=>{const out=[];let line='';for(const w of t.split(' ')){const tryLine=line?line+' '+w:w;if(line&&EFEmbed.textWidth(tryLine,itemFont)>colW-24){out.push(line);line=w;}else line=tryLine;}out.push(line);return out;};
+  const blocks=[1,2,3].map(c=>({c,items:P.filter(p=>chOf(p.n)===c).map(p=>({p,lines:wrap(p.title)}))}));
+  const total=blocks.reduce((h,b)=>h+headH+b.items.reduce((s,i)=>s+i.lines.length*lh+gap,0),0)+2*chapterGap;
+  let y=Math.max(16,(EXPORT_H-total)/2), list='';
+  for(const b of blocks){
+    const C=CHAPTERS[b.c], off=selC&&selC!==b.c?' x-off':'';
+    list+=`<text class="x-head c${b.c}${off}" x="${x0}" y="${y+12}">${xesc(`Chapter ${C.roman} · ${C.name}`)}</text>`;
+    y+=headH;
+    for(const {p,lines} of b.items){
+      const on=p.n===selN?' on':'';
+      list+=`<g class="${off.trim()}"><circle class="x-dot c${b.c}" cx="${x0+8}" cy="${y+7}" r="7"/><text class="x-num" x="${x0+8}" y="${y+7}">${p.n}</text>`+
+        lines.map((l,k)=>`<text class="x-item${on}" x="${x0+24}" y="${y+11+k*lh}">${xesc(l)}</text>`).join('')+'</g>';
+      y+=lines.length*lh+gap;
+    }
+    y+=chapterGap;
+  }
+  return `<svg class="${svg.getAttribute('class').replace('nolabels','')}">`+
+    `<rect class="x-bg" width="${EXPORT_W}" height="${EXPORT_H}"/>`+
+    `<g transform="translate(${cx} ${cy}) scale(${scale.toFixed(4)})">${clone.innerHTML}</g>${list}</svg>`;
+}
+function exportCsv(){
+  const list=current.type==='p'?[P[current.n-1]]:current.type==='c'?P.filter(p=>chOf(p.n)===current.c):P;
+  const view=current.type==='p'?`Principle ${current.n}`:current.type==='c'?`Chapter ${CHAPTERS[current.c].roman}`:'All principles';
+  return EFEmbed.csvFile([
+    ['European Pillar of Social Rights: the 20 principles'],
+    ['View',view],
+    ['Note','Summaries paraphrase the Pillar for readability; the authoritative wording is the official text published by the European Commission. EU measures are examples, not an exhaustive list.'],
+    [],
+    ['principle','chapter','chapter_name','title','summary','what_it_means','eu_measures','headline_target_2030'],
+    ...list.map(p=>{const c=chOf(p.n);return [p.n,CHAPTERS[c].roman,CHAPTERS[c].name,p.title,p.text,p.practice.join('; '),
+      p.eu.map(([a,b])=>`${a}: ${b}`).join('; '),p.target?`${p.target[0]} ${p.target[1]}`:''];}),
+  ],EXPORT_FILE);
+}
+
+/* ---------- init ---------- */
+buildWheel();
+layoutWheel();
+new ResizeObserver(layoutWheel).observe(document.getElementById('wheel-wrap'));
+EFEmbed.init({
+  exports:['png','pdf','csv'],
+  redraw(){}, // Colours are CSS variables keyed on data-theme, so a theme change needs no redraw.
+  buildExport:async format=>format==='csv'?exportCsv():EFEmbed.exportSvg(exportMarkup(),{width:EXPORT_W,height:EXPORT_H,format,filename:EXPORT_FILE}),
+});
+setView(initialView(),{announce:false});
+EFEmbed.markReady();
+</script>
+</body>
+</html>
